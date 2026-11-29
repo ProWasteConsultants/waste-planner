@@ -250,11 +250,21 @@ prowaste.au embed), the in-app calculator and the WMP generator.
   dwellings — the table, its bands, talk to council past the top band,
   ask Pro Waste — instead of rate-based residential bins; commercial is
   unchanged. The backup script reports a page without `resTableOf`.
-- **Draft councils never go out.** `councils.published`
+- **Draft councils never reach the free calculator.** `councils.published`
   (`sql/2026-10-19-publish-rates.sql`: existing rows backfilled `true`, new
   ones default `false`), toggled by *Listed on the free calculator* on the
-  Scope bar. Rates under a draft or unknown council are left out and listed
-  in the reply's `skipped`.
+  Scope bar. Rates under a draft or unknown council are left out of
+  `waste_rates.json` and listed in the reply's `skipped`.
+- **WastePlanner's own copy includes drafts (2026-11-29, Lachy).** The same
+  publish writes `waste_rates.app.json`: the same build with every council
+  listed (same shape, same validation, same version; no removal guard — no
+  ad link points at it), after the public file. The in-app calculator
+  (`RATES_APP_URL`, optional so the landing page's copy of
+  `loadRemoteRatesIfConfigured` keeps reading only `RATES_URL`) and every
+  parent reader (`wpRatesFetch`: council list, WMP generator) read it first
+  and fall back to the public file. The report names the draft councils
+  that went to the app only (`rdbPublishAppLine`). It is on the same public
+  bucket, so a draft's rates are readable by anyone with the URL.
 - **Dropping a council from the live file needs a person.** The function
   diffs against the live file and refuses (409) until the exact values are
   confirmed (`confirm_removed`). Council `value`s are the `?council=` in ad
@@ -287,9 +297,18 @@ and `tests/council-pipeline.test.js`.
 
 - **`councils.com_own`** (`sql/2026-10-19-council-commercial-lists.sql`,
   default `false`, every existing council `false`). When it is on and the
-  council has rows, the publish marks its profile `comList: "own"`. Every
-  reader then uses the council's `comRates` **in place of** the state's: the
-  calculator's `ownComList`, the WMP's `wmpgComRatesFor`. When it is off,
+  council has rows, the publish marks its profile `comList: "own"`. A use
+  the council rates then takes the council's figures **only** (never mixed
+  stream by stream with the state's); a use it does **not** rate falls back
+  to the state's figure and says so (2026-11-29, Lachy — it used to have no
+  rate): the calculator's `ownComList` + `comFallbackSet` (a results note
+  per use), the WMP's `wmpgComRatesFor` (`src: 'state'`, stated under the
+  2.2 table).
+- **The calculator's use picker** (`comRowHtml`): *Rated for <council>*,
+  then *<ST> state defaults — no <council> rate*, and nothing else — a use
+  with no rate in the chosen state or council (another state's use) is not
+  offered, except a row's own saved use (kept under *No published rate
+  here*, never swapped). A scope with no rates at all lists every use. When it is off,
   the council's rows are overrides on the state list, as before. Randwick
   and Whittlesea were entered that way, so the default must stay off. A
   council with no commercial rows uses the state list in both cases.

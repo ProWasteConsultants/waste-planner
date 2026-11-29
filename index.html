@@ -1069,7 +1069,7 @@ body.wp-anon .ws-top-chip{display:none;}
             <span id="rdb-council-actions" style="display:none;gap:4px;">
               <button class="btn" style="padding:4px 8px;font-size:11px;" title="Rename the selected council (its rates and guidelines follow the rename)" onclick="rdbRenameCouncil()">✎ Rename</button>
               <button class="btn" style="padding:4px 8px;font-size:11px;color:#EF8080;" title="Remove the selected council from every picker — its rate overrides and guidelines are kept" onclick="rdbDeleteSelectedCouncil()">🗑 Delete</button>
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);margin-left:4px;" title="Only listed councils, and their rates, go into waste_rates.json — the free calculator on go.wasteplanner.au and every other calculator. A new council is a draft until this is ticked; the change goes out on the next ⬆ Publish rates to calculator."><input type="checkbox" id="rdb-council-published" onchange="rdbSetCouncilPublished(this.checked)"> Listed on the free calculator</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);margin-left:4px;" title="Ticked: the council and its rates are on the free calculator (go.wasteplanner.au, waste_rates.json). Unticked (a draft): ⬆ Publish rates to calculator still puts it in WastePlanner's own calculator and WMP generator (waste_rates.app.json), but not on the free calculator. The change goes out on the next publish."><input type="checkbox" id="rdb-council-published" onchange="rdbSetCouncilPublished(this.checked)"> Listed on the free calculator</label>
             </span>
             <button class="btn" id="rdb-add-council-btn" style="padding:4px 8px;font-size:11px;" title="Add a council to the selected state" onclick="rdbAddCouncilToggle(true)">+ Add council</button>
             <span id="rdb-add-council-wrap" style="display:none;gap:6px;align-items:center;">
@@ -1147,7 +1147,7 @@ body.wp-anon .ws-top-chip{display:none;}
             <div class="adm-group-body">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
             <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Rates for the selected scope
-              <span class="adm-help" tabindex="0">?<span class="adm-help-pop">These are the numbers the calculator, the WMP and the checker read, for the state/council chosen in Scope at the top. Blank council cells inherit the state defaults. Saving stores edits; <b>⬆ Publish rates to calculator</b> regenerates <code>waste_rates.json</code> on R2 — the free calculator on go.wasteplanner.au, the prowaste.au embed, the in-app calculator and the WMP read it — so nothing is live until you publish. The file is checked first: a blank or negative figure, a unit the calculator has no formula for or a malformed council blocks the publish and every problem is listed. Only councils ticked <b>Listed on the free calculator</b> go out. The file it replaces is kept as <code>waste_rates.prev.json</code>.</span></span>
+              <span class="adm-help" tabindex="0">?<span class="adm-help-pop">These are the numbers the calculator, the WMP and the checker read, for the state/council chosen in Scope at the top. Blank council cells inherit the state defaults. Saving stores edits; <b>⬆ Publish rates to calculator</b> regenerates <code>waste_rates.json</code> on R2 — the free calculator on go.wasteplanner.au, the prowaste.au embed, the in-app calculator and the WMP read it — so nothing is live until you publish. The file is checked first: a blank or negative figure, a unit the calculator has no formula for or a malformed council blocks the publish and every problem is listed. Only councils ticked <b>Listed on the free calculator</b> go on the free calculator; unticked ones still reach WastePlanner's own calculator and WMP (<code>waste_rates.app.json</code>). The file it replaces is kept as <code>waste_rates.prev.json</code>.</span></span>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <button class="btn" title="Read the generation rates already extracted from this council's guideline and place the ones the tables do not yet hold — add-only; a rate the table has is kept. Use after adding the council to the list, or when an extraction reported rates it could not place." onclick="crqPullRatesForScope()">⇩ Pull rates from guideline</button>
@@ -2722,9 +2722,12 @@ html{font-size:17px;}
 &lt;script&gt;
 /** Pro Waste Bin Calculator v2 */
 const RATES_URL=&quot;https://pub-889b5ab565ad46769be89dc35692374e.r2.dev/waste_rates.json&quot;;
+// WastePlanner reads the app copy first (draft councils included); a page
+// without RATES_APP_URL (the landing page) reads only the public file.
+const RATES_APP_URL=&quot;https://pub-889b5ab565ad46769be89dc35692374e.r2.dev/waste_rates.app.json&quot;;
 const CALC_EMAIL_FORMSPREE=&quot;https://formspree.io/f/mjgpynzl&quot;;
 let RATES_REMOTE=null;
-async function loadRemoteRatesIfConfigured(){if(!RATES_URL)return null;try{const r=await fetch(RATES_URL,{cache:&quot;no-store&quot;});if(!r.ok)throw 0;const j=await r.json();applyRemoteUses(j);return j;}catch(e){return null;}}
+async function loadRemoteRatesIfConfigured(){const urls=[typeof RATES_APP_URL!==&quot;undefined&quot;&amp;&amp;RATES_APP_URL,RATES_URL].filter(Boolean);for(const u of urls){try{const r=await fetch(u,{cache:&quot;no-store&quot;});if(!r.ok)throw 0;const j=await r.json();applyRemoteUses(j);return j;}catch(e){}}return null;}
 const COMPACTION_THRESHOLD_GW_L_PER_WEEK=8000,COMPACTION_THRESHOLD_GW_BINS=6;
 const STREAM_META={GW:{label:&quot;General Waste&quot;,short:&quot;Gen&quot;,color:&quot;#b91c1c&quot;,bg:&quot;rgba(185,28,28,.08)&quot;},REC:{label:&quot;Recycling&quot;,short:&quot;Rec&quot;,color:&quot;#f5b400&quot;,bg:&quot;rgba(245,180,0,.10)&quot;},ORG:{label:&quot;Organics&quot;,short:&quot;Org&quot;,color:&quot;#22c55e&quot;,bg:&quot;rgba(34,197,94,.10)&quot;},GLS:{label:&quot;Glass&quot;,short:&quot;Glass&quot;,color:&quot;#8b5cf6&quot;,bg:&quot;rgba(139,92,246,.10)&quot;},CARD:{label:&quot;Paper &amp; Cardboard&quot;,short:&quot;Card&quot;,color:&quot;#2563eb&quot;,bg:&quot;rgba(37,99,235,.10)&quot;},SOFT:{label:&quot;Soft Plastics&quot;,short:&quot;Soft&quot;,color:&quot;#06b6d4&quot;,bg:&quot;rgba(6,182,212,.10)&quot;}};
 const STREAM_TO_LAYOUT={GW:&quot;general&quot;,REC:&quot;recycling&quot;,ORG:&quot;organics&quot;,GLS:&quot;glass&quot;,CARD:&quot;paper&quot;,SOFT:&quot;soft&quot;};
@@ -2921,7 +2924,7 @@ function ratesNoteHtml(){
   if(!i.remote){src='built-in state defaults';tip='The published rates file could not be loaded — the built-in state defaults are used.';}
   else if(!i.value)src=`${g('state').value} state defaults`;
   else if(i.ov){src=`&lt;b&gt;${escAttr(i.label)}&lt;/b&gt;`;
-    tip=`${i.label}’s published rates.`+(i.ovRes?'':' Residential inherits the state defaults.')+(i.ownCom?' Commercial: the council’s own list — state uses are not offered.':i.ovCom?'':' Commercial inherits the state defaults.');}
+    tip=`${i.label}’s published rates.`+(i.ovRes?'':' Residential inherits the state defaults.')+(i.ownCom?' Commercial: the council’s own list — a use it does not rate falls back to the state default, and says so.':i.ovCom?'':' Commercial inherits the state defaults.');}
   else{src=`${g('state').value} state defaults &lt;b style=&quot;color:#FFB27A&quot;&gt;· no published rates for ${escAttr(i.label)}&lt;/b&gt;`;
     tip=`No published override for ${i.label} (value ${i.value}). Save its rates and ⬆ Publish rates to calculator, then ↻.`;}
   const info=t=&gt;t?` &lt;span class=&quot;wsr-info&quot; title=&quot;${escAttr(t)}&quot;&gt;ⓘ&lt;/span&gt;`:'';
@@ -3747,9 +3750,20 @@ function isObj(x){return x&amp;&amp;typeof x===&quot;object&quot;&amp;&amp;!Arra
 function deepMerge(b,o){if(!isObj(b))return o;const out={...b};if(!isObj(o))return out;for(const k of Object.keys(o)){if(Array.isArray(o[k]))out[k]=o[k].slice();else if(isObj(out[k])&amp;&amp;isObj(o[k]))out[k]=deepMerge(out[k],o[k]);else out[k]=o[k];}return out;}
 function getActiveProfile(){const st=g(&quot;state&quot;).value,co=g(&quot;council&quot;).value;const sp=(RATES_REMOTE?.PROFILES?.[st])||PROFILES[st];if(!sp)return null;if(!co)return sp;const ov=(RATES_REMOTE?.COUNCIL_PROFILES?.[`${st}|${co}`])||COUNCIL_PROFILES[`${st}|${co}`];return ov?ownComList(deepMerge(sp,ov),ov):sp;}
 // A council that publishes its OWN commercial list (comList &quot;own&quot; in the
-// rates file) replaces the state's uses — merging would offer state uses the
-// council never rated. Without the flag a council's rows stay overrides.
-function ownComList(p,ov){if(ov&amp;&amp;ov.comList==='own'&amp;&amp;isObj(ov.comRates)&amp;&amp;Object.keys(ov.comRates).length)p.comRates=deepMerge({},ov.comRates);return p;}
+// rates file): a use it rates takes the council's figures only — never mixed
+// stream by stream with the state's. A use it does NOT rate falls back to the
+// state default (2026-11-29, Lachy), and the picker and the results say so
+// (comFallbackSet). Without the flag a council's rows stay overrides.
+function ownComList(p,ov){if(ov&amp;&amp;ov.comList==='own'&amp;&amp;isObj(ov.comRates)&amp;&amp;Object.keys(ov.comRates).length){const st=p.comRates||{},c=deepMerge({},ov.comRates);Object.keys(st).forEach(k=&gt;{if(!c[k])c[k]=st[k];});p.comRates=c;}return p;}
+// The uses whose rates are the STATE default although a council is chosen —
+// the council publishes no figure for them. null when no council is chosen.
+function comFallbackSet(){
+  const st=g(&quot;state&quot;).value,co=g(&quot;council&quot;).value;if(!co)return null;
+  const ov=(RATES_REMOTE?.COUNCIL_PROFILES?.[`${st}|${co}`])||COUNCIL_PROFILES[`${st}|${co}`];
+  const oc=(ov&amp;&amp;ov.comRates)||{},p=getActiveProfile(),cr=(p&amp;&amp;p.comRates)||{};
+  const has=(o,k)=&gt;o[k]&amp;&amp;Object.keys(o[k]).length;
+  return new Set(Object.keys(cr).filter(k=&gt;has(cr,k)&amp;&amp;!has(oc,k)));
+}
 // Uses the published file describes (USES) and this page's COMM does not:
 // typed in or extracted in WastePlanner. They join COMM so they can be
 // picked — the use list follows the file, with no code change here. A
@@ -4100,14 +4114,20 @@ function chuteRecv(el){
   o.recv=el.value;wsCalcTrigger();
 }
 function comRowHtml(roomId,c,ci){
-  // uses the active state / council has a rate for come first; a council
-  // with its own list rates only its own uses, so the rest sit apart
+  // The uses the council rates come first, then the uses that fall back to
+  // the state default (named as such). A use with no rate in this state or
+  // council — another state's use — is not offered (2026-11-29, Lachy),
+  // except the row's own saved use, which is kept, never swapped.
   const prof=getActiveProfile(),cr=(prof&amp;&amp;prof.comRates)||{};
   const has=id=&gt;cr[id]&amp;&amp;Object.keys(cr[id]).length,ids=Object.keys(COMM);
+  const fb=comFallbackSet()||new Set(),cl=activeCouncilLabel(),st=g('state').value;
   const opt=id=&gt;`&lt;option value=&quot;${id}&quot;${id===c.use?' selected':''}&gt;${escAttr(COMM[id].label)}&lt;/option&gt;`;
-  const rated=ids.filter(has),rest=ids.filter(id=&gt;!has(id));
-  const opts=rated.length&amp;&amp;rest.length
-    ?`&lt;optgroup label=&quot;Rated for ${escAttr(locLabel())}&quot;&gt;${rated.map(opt).join('')}&lt;/optgroup&gt;&lt;optgroup label=&quot;No published rate here&quot;&gt;${rest.map(opt).join('')}&lt;/optgroup&gt;`
+  const rated=ids.filter(id=&gt;has(id)&amp;&amp;!fb.has(id)),fall=ids.filter(id=&gt;has(id)&amp;&amp;fb.has(id));
+  const keep=ids.filter(id=&gt;!has(id)&amp;&amp;id===c.use);
+  const grp=(label,list)=&gt;list.length?`&lt;optgroup label=&quot;${escAttr(label)}&quot;&gt;${list.map(opt).join('')}&lt;/optgroup&gt;`:'';
+  const opts=rated.length||fall.length
+    ?(rated.length?`&lt;optgroup label=&quot;Rated for ${escAttr(locLabel())}&quot;&gt;${rated.map(opt).join('')}&lt;/optgroup&gt;`:'')+
+      grp(cl?`${st} state defaults — no ${cl} rate`:`${st} state defaults`,fall)+grp('No published rate here',keep)
     :ids.map(opt).join('');
   const meta=COMM[c.use]||{metric:'',defaultDays:7};
   return `&lt;div class=&quot;comRow&quot; data-room=&quot;${roomId}&quot; data-ci=&quot;${ci}&quot;&gt;`+
@@ -4831,6 +4851,7 @@ function computeRoom(r,profile,streams,notes){
     const useVols=Object.fromEntries(streams.map(s=&gt;[s,0]));
     streams.forEach(s=&gt;{const o=rates[s];if(!o)return;any=true;useVols[s]+=weeklyL(v,days,o);});
     if(!any){const msg=`No rates available for: ${COMM[c.use]?.label||c.use} (${locLabel()}).`;if(notes.indexOf(msg)&lt;0)notes.push(msg);}
+    else if(typeof comFallbackSet===&quot;function&quot;&amp;&amp;(comFallbackSet()||new Set()).has(c.use)){const msg=`${COMM[c.use]?.label||c.use}: ${g('state').value} state default rate used — ${activeCouncilLabel()||'the council'} publishes no rate for this use.`;if(notes.indexOf(msg)&lt;0)notes.push(msg);}
     applySplits(SP.c,useVols,c.use).forEach(m=&gt;moved.push({...m,use:c.use}));
     streams.forEach(s=&gt;{com[s]+=useVols[s]||0;});
   });
@@ -10708,6 +10729,20 @@ const COUNCILS_BY_STATE_P = {
 
 // Councils per state: embedded list (works offline), merged with the live rates file
 const RATES_URL_PARENT = 'https://pub-889b5ab565ad46769be89dc35692374e.r2.dev/waste_rates.json';
+// WastePlanner's own copy (2026-11-29): the same build with DRAFT councils
+// listed too, so a council whose rates are entered works in the app's
+// calculator and WMP generator before it is ticked onto the free calculator.
+// publish-rates writes both; the landing page reads only waste_rates.json.
+const RATES_APP_URL_PARENT = 'https://pub-889b5ab565ad46769be89dc35692374e.r2.dev/waste_rates.app.json';
+// The rates file for the app: the app copy first, the public file if the app
+// copy is missing (publish-rates not yet redeployed) or unreadable. null when
+// neither loads.
+async function wpRatesFetch() {
+  for (const url of [RATES_APP_URL_PARENT, RATES_URL_PARENT]) {
+    try { const r = await fetch(url, { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  return null;
+}
 function getCouncilsForState(st) {
   return COUNCILS_BY_STATE_P[st] || [];
 }
@@ -10724,9 +10759,8 @@ function wpCouncilName(list, council) {
 }
 async function loadCouncilList() {
   try {
-    const r = await fetch(RATES_URL_PARENT, { cache: 'no-store' });
-    if (!r.ok) return;
-    const remote = await r.json();
+    const remote = await wpRatesFetch();
+    if (!remote) return;
     // typed-in / extracted commercial uses the built-in list lacks, so the
     // project page and plan extraction can name them (a later script block)
     if (typeof wpComUsesMerge === 'function') wpComUsesMerge(remote);
@@ -15849,7 +15883,21 @@ function rdbPublishReport(out) {
   return box('var(--green)', `<b style="color:var(--green);">✓ ${out.dry_run ? 'Checked (not published)' : 'Published'} — version ${e(out.version)}</b><br>` +
     `${c.states || 0} state profile${c.states === 1 ? '' : 's'} · ${c.councils || 0} council${c.councils === 1 ? '' : 's'} listed (${c.councilProfiles || 0} with their own rates) · ` +
     `${c.residentialFigures || 0} residential and ${c.commercialFigures || 0} commercial figures · ${((out.bytes || 0) / 1024).toFixed(1)} KB<br>` +
-    `<span style="color:var(--muted);">${delta}${out.dry_run ? '' : ' · previous file kept as waste_rates.prev.json'}</span>${skippedHtml}`);
+    `<span style="color:var(--muted);">${delta}${out.dry_run ? '' : ' · previous file kept as waste_rates.prev.json'}</span>` +
+    rdbPublishAppLine(out, e) + skippedHtml);
+}
+// Pure: the line about WastePlanner's own copy (waste_rates.app.json) — the
+// draft councils it adds, or that it failed while the public file went out.
+function rdbPublishAppLine(out, e) {
+  const drafts = (out && out.drafts) || [];
+  const names = drafts.map(d => e(d.label || d.key)).join(', ');
+  if (out && out.app && out.app.ok === false) {
+    return `<br><b style="color:#EFB080;">WastePlanner's copy (waste_rates.app.json) was not written:</b> ${e(out.app.error)} — draft councils${names ? ' (' + names + ')' : ''} are not in the app yet; publish again.`;
+  }
+  if (!out || (!out.app && !out.dry_run)) return '';   // function not redeployed yet
+  return drafts.length
+    ? `<br><span style="color:var(--muted);">In WastePlanner only (not ticked for the free calculator): ${names}.</span>`
+    : '';
 }
 
 async function rdbPublish(confirmRemoved) {
@@ -33916,12 +33964,17 @@ function wmpgCouncilOverride(R, d) {
 // override field by field over the state profile (the calculator's
 // deepMerge), 'state' wherever the council has no figure of its own. A
 // council that publishes its OWN list (comList 'own' — the calculator's
-// ownComList) replaces the state's: a use it does not rate has no rate.
+// ownComList): a use it rates is its figures only; a use it does not rate
+// falls back to the state's, marked 'state'.
 function wmpgComRatesFor(R, d, use) {
   const prof = R && R.PROFILES && R.PROFILES[d.state];
   const ov = wmpgCouncilOverride(R, d).ov;
   const own = !!(ov && ov.comList === 'own' && ov.comRates && Object.keys(ov.comRates).length);
-  const base = own ? {} : ((prof && prof.comRates && prof.comRates[use]) || {});
+  // own list: a use the council rates is the council's figures only; a use
+  // it does not rate falls back to the state's (src 'state', stated under
+  // the 2.2 table) — the calculator's ownComList, 2026-11-29
+  const ownHas = own && ov.comRates[use] && Object.keys(ov.comRates[use]).length;
+  const base = ownHas ? {} : ((prof && prof.comRates && prof.comRates[use]) || {});
   const over = (ov?.comRates?.[use]) || {};
   const out = {};
   WMPG_COM_ORDER.forEach(s => {
@@ -35473,7 +35526,7 @@ async function openWmpGenerator() {
   wmpgFlash('Loading council rates…');
 
   if (!WMPG.remote) {
-    try { const r = await fetch(RATES_URL_PARENT, { cache:'no-store' }); if (r.ok) { WMPG.remote = await r.json(); wpComUsesMerge(WMPG.remote); } } catch(e) {}
+    try { const j = await wpRatesFetch(); if (j) { WMPG.remote = j; wpComUsesMerge(WMPG.remote); } } catch(e) {}
   }
 
   WMPG.guidelineRows = null;   // re-read per open: a guideline uploaded since must be found

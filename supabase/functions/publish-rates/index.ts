@@ -17,6 +17,14 @@
 // Only councils with councils.published = true are listed, and only their
 // rates go out (sql/2026-10-19-publish-rates.sql adds the column).
 //
+// The APP file (2026-11-29, Lachy): waste_rates.app.json is the same build
+// with every council listed, draft or not — WastePlanner's own calculator and
+// WMP generator read it, so a council whose rates are entered is usable
+// in-app before it is ticked onto the free calculator. The landing page
+// keeps reading waste_rates.json. Same shape, same validation; no removal
+// guard (no ad link points at it). Written after the public file, so a
+// failure leaves the public file published and says so.
+//
 // Secrets (Supabase → Edge Functions → Secrets — never in the frontend):
 //   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
 // plus the platform's SUPABASE_URL / SUPABASE_ANON_KEY. No service key: every
@@ -31,6 +39,7 @@ import { r2Client } from "./r2.mjs";
 
 const LIVE_KEY = "waste_rates.json";
 const PREV_KEY = "waste_rates.prev.json";
+const APP_KEY = "waste_rates.app.json";
 
 const ALLOWED_ORIGINS = [
   "https://prowasteconsultants.github.io",
@@ -132,6 +141,11 @@ Deno.serve(async (req) => {
   if (resMethodErr) skipped.push({ key: "waste_meta", what: "residential methods (stepped tables)", reason: "could not be read — " + resMethodErr + "; councils with a stepped table publish without their note" });
   const errors = validateRates(json);
   const counts = ratesCounts(json);
+  // the app file: every council listed, drafts included, same version stamp
+  const appBuild = buildRates({ councils: councils.map((c) => ({ ...c, published: true })), resRates, comRates, uses,
+    resMethods: resMethods as never[], version: json.version });
+  validateRates(appBuild.json).forEach((e) => errors.push("app file (drafts included): " + e));
+  const drafts = councils.filter((c) => c.published !== true).map((c) => ({ key: `${c.state}|${c.value}`, label: c.label }));
   if (errors.length) return jsonRes({ ok: false, code: "invalid", errors, skipped, counts }, 422, cors);
 
   // ── Compare with the live file ───────────────────────────────────────────
@@ -148,7 +162,7 @@ Deno.serve(async (req) => {
     return jsonRes({ ok: false, code: "removals", removed: unconfirmed, changes, counts, skipped }, 409, cors);
   }
   const text = JSON.stringify(json);
-  if (dryRun) return jsonRes({ ok: true, dry_run: true, version: json.version, bytes: text.length, counts, changes, skipped }, 200, cors);
+  if (dryRun) return jsonRes({ ok: true, dry_run: true, version: json.version, bytes: text.length, counts, changes, skipped, drafts }, 200, cors);
 
   // ── Publish: keep the rollback, then replace ─────────────────────────────
   try {
@@ -157,8 +171,12 @@ Deno.serve(async (req) => {
   } catch (e) {
     return jsonRes({ ok: false, error: (e as Error).message + " — the live file was not replaced" }, 502, cors);
   }
+  let appError: string | null = null;
+  try { await r2.putJson(APP_KEY, JSON.stringify(appBuild.json)); }
+  catch (e) { appError = (e as Error).message; }
   return jsonRes({
     ok: true, version: json.version, published_at: json.version, bytes: text.length,
     counts, changes, skipped, previous_version: prev?.version ?? null,
+    drafts, app: appError ? { ok: false, error: appError } : { ok: true, counts: ratesCounts(appBuild.json) },
   }, 200, cors);
 });
