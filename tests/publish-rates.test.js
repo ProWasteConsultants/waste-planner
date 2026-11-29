@@ -146,10 +146,16 @@ test('calculator: a council\'s own list replaces the state uses; USES join COMM;
   vm.runInContext([/function deepMerge\(.*/.exec(CALC)[0], /function getActiveProfile\(.*/.exec(CALC)[0],
     fn('ownComList'), fn('applyRemoteUses'), fn('comUseKeep')].join('\n'), ctx);
   const own = vm.runInContext('getActiveProfile()', ctx);
-  assert.deepStrictEqual(Object.keys(own.comRates).sort(), ['cafe', 'nail_salon'], 'office (state only) is not offered');
+  assert.deepStrictEqual(Object.keys(own.comRates).sort(), ['cafe', 'nail_salon', 'office'], 'office (unrated by the council) falls back to the state');
+  assert.strictEqual(own.comRates.cafe.GW.rate, 2, 'a use the council rates is its own figure');
+  assert.strictEqual(own.comRates.cafe.REC, undefined, 'never mixed stream by stream with the state');
+  assert.deepStrictEqual(own.comRates.office, P.NSW.comRates.office, 'the fallback is the state figure');
+  vm.runInContext(fn('comFallbackSet'), ctx);
+  assert.deepStrictEqual([...vm.runInContext('comFallbackSet()', ctx)], ['office'], 'the fallback is named');
   council = 'rw';
   const inh = vm.runInContext('getActiveProfile()', ctx);
   assert.deepStrictEqual(Object.keys(inh.comRates).sort(), ['cafe', 'office'], 'no flag → overrides merge over the state list');
+  assert.deepStrictEqual([...vm.runInContext('comFallbackSet()', ctx)], ['office'], 'state-only uses are named under a council without its own list too');
   assert.strictEqual(inh.comRates.cafe.GW.rate, 3);
   assert.strictEqual(P.NSW.comRates.nail_salon, undefined, 'the state profile is never mutated');
   // a saved project's typed-in use survives before the file arrives …
@@ -164,6 +170,9 @@ test('calculator: a council\'s own list replaces the state uses; USES join COMM;
   assert.ok(CALC.includes('const j=await r.json();applyRemoteUses(j);return j;'), 'every load of the file applies USES');
   assert.ok(CALC.includes('const u=(c&&comUseKeep(c.use))||first;'), 'restore keeps an unknown saved use');
   assert.ok(CALC.includes("label=\"Rated for ${escAttr(locLabel())}\""), 'the picker puts the scope\'s rated uses first');
+  assert.ok(CALC.includes("grp(cl?`${st} state defaults — no ${cl} rate`:`${st} state defaults`,fall)"), 'state-fallback uses sit in their own named group');
+  assert.ok(CALC.includes("const keep=ids.filter(id=>!has(id)&&id===c.use);"), 'a use with no rate here is offered only as the row\'s own saved use');
+  assert.ok(CALC.includes('state default rate used — '), 'the results say a use is on the state default');
 });
 
 test('WMP: a council\'s own list replaces the state rates; USES name the use', () => {
@@ -178,11 +187,14 @@ test('WMP: a council\'s own list replaces the state rates; USES name the use', (
   const r = vm.runInContext("wmpgComRatesFor(R, { state: 'NSW', council: 'Northern Beaches' }, 'cafe')", ctx);
   assert.deepStrictEqual(Object.keys(r), ['GW'], 'REC is a state figure the council\'s own list does not give');
   assert.strictEqual(r.GW.src, 'council');
+  R.PROFILES.NSW.comRates.office = { GW: { rate: 5, unitValue: 100, unit: 'L/Day/100m2' } };
+  const off = vm.runInContext("wmpgComRatesFor(R, { state: 'NSW', council: 'Northern Beaches' }, 'office')", ctx);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(off)), { GW: { rate: 5, unitValue: 100, unit: 'L/Day/100m2', src: 'state' } }, 'a use the own list lacks falls back to the state, marked');
   delete R.COUNCIL_PROFILES['NSW|nb'].comList;
   assert.deepStrictEqual(Object.keys(vm.runInContext("wmpgComRatesFor(R, { state: 'NSW', council: 'Northern Beaches' }, 'cafe')", ctx)), ['GW', 'REC'], 'overrides still merge');
   assert.strictEqual(vm.runInContext('wpComUsesMerge(R)', ctx), 1);
   assert.strictEqual(ctx.WMPG_COM_USES.nail_salon.label, 'Nail salon');
-  assert.ok(SOURCE.includes('WMPG.remote = await r.json(); wpComUsesMerge(WMPG.remote);'));
+  assert.ok(SOURCE.includes('const j = await wpRatesFetch(); if (j) { WMPG.remote = j; wpComUsesMerge(WMPG.remote); }'));
 });
 
 test('build: streams are the residential streams the state rates; a council adding one lists the union', async () => {
@@ -334,6 +346,10 @@ test('edge function: staff only, validate before any write, removals confirmed, 
   assert.ok(at('r2.putJson(PREV_KEY, prevText)') < at('r2.putJson(LIVE_KEY, text)'), 'rollback copy first');
   assert.match(FN, /const LIVE_KEY = "waste_rates\.json";/);
   assert.match(FN, /const PREV_KEY = "waste_rates\.prev\.json";/);
+  assert.match(FN, /const APP_KEY = "waste_rates\.app\.json";/);
+  assert.match(body, /councils: councils\.map\(\(c\) => \(\{ \.\.\.c, published: true \}\)\)/, 'the app file lists every council, drafts included');
+  assert.ok(at('validateRates(appBuild.json)') < at('if (errors.length) return'), 'the app file is validated before anything is written');
+  assert.ok(at('r2.putJson(LIVE_KEY, text)') < at('r2.putJson(APP_KEY'), 'the public file goes first');
   ['councils', 'res_rates', 'com_rates'].forEach(t => assert.match(body, new RegExp(`readAll\\(\\(\\) => sbUser\\.from\\("${t}"\\)`), t + ' paged'));
   assert.match(body, /select\("state,value,label,published,com_own"\)/, 'the published and own-list flags are read, not assumed');
   assert.match(body, /readAll\(\(\) => sbUser\.from\("com_uses"\)\.select\("use_code,label,metric,default_days"\)/, 'the use list is read for USES');
@@ -346,7 +362,7 @@ test('platform: the publish button, the report, and the council listing toggle',
   assert.ok(!SOURCE.includes('Publish to live'), 'one name for the action everywhere');
   assert.ok(SOURCE.includes('functions/v1/publish-rates'));
   assert.ok(SOURCE.includes('id="rdb-council-published"') && SOURCE.includes('onchange="rdbSetCouncilPublished(this.checked)"'));
-  const report = new Function(extractBlock(/^function rdbPublishReport\(/).text + ';return rdbPublishReport;')();
+  const report = new Function(extractBlock(/^function rdbPublishReport\(/).text + '\n' + extractBlock(/^function rdbPublishAppLine\(/).text + ';return rdbPublishReport;')();
   const inv = report({ ok: false, code: 'invalid', errors: ['VIC · apt_1br · GW: -5 must be 0 or more', 'x <script>'], skipped: [] });
   assert.match(inv, /Not published — 2 problems/); assert.match(inv, /-5 must be 0 or more/); assert.match(inv, /live file is unchanged/);
   assert.ok(!inv.includes('<script>'), 'escaped');
@@ -354,6 +370,11 @@ test('platform: the publish button, the report, and the council listing toggle',
     changes: { first: false, figures: { changed: 1, added: 0, removed: 0 }, addedCouncils: [], removedCouncils: [] }, skipped: [{ key: 'VIC|d', what: 'w', reason: 'draft' }] });
   assert.match(ok, /Published — version 2026-10-19T01:02:03Z/); assert.match(ok, /3 councils listed/); assert.match(ok, /1 figure changed/);
   assert.match(ok, /1 row left out/); assert.match(ok, /waste_rates\.prev\.json/);
+  assert.ok(!/WastePlanner only/.test(ok), 'no app line from a function not yet redeployed');
+  const withApp = report({ ok: true, version: 'v', counts: {}, changes: { first: true }, drafts: [{ key: 'VIC|knox', label: 'City of Knox' }], app: { ok: true } });
+  assert.match(withApp, /In WastePlanner only \(not ticked for the free calculator\): City of Knox/);
+  const appFail = report({ ok: true, version: 'v', counts: {}, changes: { first: true }, drafts: [{ key: 'VIC|knox', label: 'City of Knox' }], app: { ok: false, error: 'boom' } });
+  assert.match(appFail, /waste_rates\.app\.json\) was not written:<\/b> boom/);
   const rem = report({ ok: false, code: 'removals', removed: [{ key: 'VIC|whittlesea', label: 'City of Whittlesea' }] });
   assert.match(rem, /would be dropped/); assert.match(rem, /City of Whittlesea \(VIC\|whittlesea\)/);
 });
@@ -449,4 +470,32 @@ test('admin: the commercial table types a use in, removes a use, copies the stat
   assert.ok(own.includes(".from('councils').update({ com_own: !!on })"));
   const save = extractBlock(/^async function rdbSaveCom\(/).text;
   assert.ok(save.indexOf('rdbComCollect()') < save.indexOf("from('com_rates').delete()"), 'edits are read off the inputs first');
+});
+
+test('app copy: WastePlanner reads waste_rates.app.json first, the landing page only the public file', async () => {
+  // parent: one fetcher, app copy then public
+  assert.match(SOURCE, /const RATES_APP_URL_PARENT = 'https:\/\/pub-[0-9a-f]+\.r2\.dev\/waste_rates\.app\.json';/);
+  const fetcher = extractBlock(/^async function wpRatesFetch\(/).text;
+  assert.ok(fetcher.includes('[RATES_APP_URL_PARENT, RATES_URL_PARENT]'));
+  assert.ok(!/fetch\(RATES_URL_PARENT/.test(SOURCE), 'every parent reader goes through wpRatesFetch');
+  const seen = [];
+  const run = new Function('RATES_APP_URL_PARENT', 'RATES_URL_PARENT', 'fetch', fetcher + ';return wpRatesFetch();');
+  const got = await run('app', 'pub', async u => { seen.push(u); return u === 'app' ? { ok: false } : { ok: true, json: async () => ({ v: u }) }; });
+  assert.deepStrictEqual(got, { v: 'pub' }); assert.deepStrictEqual(seen, ['app', 'pub'], 'a missing app copy falls back to the public file');
+  // calculator: the app URL is optional, so a page without it (the landing page) reads only RATES_URL
+  assert.ok(CALC.includes('const urls=[typeof RATES_APP_URL!=="undefined"&&RATES_APP_URL,RATES_URL].filter(Boolean);'));
+  assert.match(CALC, /const RATES_APP_URL="https:\/\/pub-[0-9a-f]+\.r2\.dev\/waste_rates\.app\.json";/);
+});
+
+test('build: the app file lists draft councils with their rates; the public file leaves them out', async () => {
+  const { buildRates, validateRates } = await mod();
+  const fx = fixture();
+  const draft = fx.councils.find(c => c.published !== true);
+  assert.ok(draft, 'the fixture carries a draft council');
+  const pub = buildRates(fx).json;
+  const app = buildRates({ ...fx, councils: fx.councils.map(c => ({ ...c, published: true })), version: pub.version }).json;
+  const listed = (j, c) => (j.COUNCILS[c.state] || []).some(x => x.value === c.value);
+  assert.ok(!listed(pub, draft) && listed(app, draft));
+  assert.deepStrictEqual(validateRates(app), []);
+  assert.strictEqual(app.version, pub.version);
 });

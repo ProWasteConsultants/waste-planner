@@ -176,7 +176,7 @@ export function buildRates({ councils = [], resRates = [], comRates = [], uses =
     const key = st + '|' + cv;
     if (!listed.has(key)) {
       skipped.push({ key, what, reason: drafts.has(key)
-        ? `council "${drafts.get(key)}" is not published (draft) — its rates stay out of the public file`
+        ? `council "${drafts.get(key)}" is a draft (not listed on the free calculator) — its rates are in WastePlanner only (waste_rates.app.json), not the public file`
         : 'no council with this value in the councils table' });
       return null;
     }
