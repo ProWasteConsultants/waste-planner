@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Embed mode: go.wasteplanner.au/?embed=1 shows only the bin calculator (for prowaste.au)
+  window.WP_EMBED = new URLSearchParams(location.search).get('embed') === '1';
+  if (window.WP_EMBED) document.documentElement.classList.add('embed');
+</script>
+<title>WastePlanner — The fastest way to get waste management planning right</title>
+<meta name="description" content="Waste management plans, bin room layouts, swept paths and compliance checks built from your council's actual guidelines. Start at concept design, not at RFI.">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18436056601"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'AW-18436056601');
+  // Calculator events → Google Ads conversions (set the conversion labels in Ads → Goals → Conversions)
+  window.addEventListener('wp-calc', function(e){
+    var d=e.detail||{};
+    if(d.event==='calculated') gtag('event','conversion',{send_to:'AW-18436056601/CALC_LABEL',state:d.state,council:d.council});
+    if(d.event==='lead')       gtag('event','conversion',{send_to:'AW-18436056601/LEAD_LABEL'});
+    if(d.event==='council_request') gtag('event','conversion',{send_to:'AW-18436056601/COUNCIL_LABEL'});
+  });
+  document.addEventListener('click', function(e){
+    var a=e.target.closest && e.target.closest('a[href^="https://wasteplanner.au"]');
+    if(a) gtag('event','conversion',{send_to:'AW-18436056601/SIGNUP_LABEL',event_callback:function(){}});
+  });
+</script>
+<link rel="icon" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@85,400;85,500;100,400;100,500;100,800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F1F2A;
+    --ink-2:#3B4C58;
+    --ink-3:#6E7E8A;
+    --paper:#F6F8F8;
+    --paper-2:#E9EEEF;
+    --line:#D3DBDE;
+    --teal:#2DD4BF;
+    --teal-ink:#0F8F80;
+    --lime:#4BED12;
+    --lime-ink:#3BAF0E;
+    --danger:#E06B4E;
+    --maxw:1080px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:"Archivo",system-ui,sans-serif;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  h1,h2,h3{margin:0;font-weight:800;letter-spacing:-0.02em;line-height:1.05}
+  p{margin:0}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+  :focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+
+  /* nav */
+  nav{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-0.02em}
+  .brand img{width:32px;height:32px;border-radius:8px;display:block}
+  .brand em{font-style:normal;color:var(--teal-ink)}
+  nav .links{display:flex;gap:26px;font-size:15px;font-weight:500}
+  nav .links a{text-decoration:none;color:var(--ink-2)}
+  nav .links a:hover{color:var(--teal-ink)}
+  @media (max-width:640px){nav .links{display:none}}
+
+  /* buttons */
+  .btn{display:inline-block;padding:12px 18px;border-radius:8px;font-weight:800;font-size:15px;text-decoration:none;letter-spacing:-0.01em;border:2px solid transparent}
+  .btn-solid{background:var(--teal);color:var(--ink)}
+  .btn-solid:hover{background:#4FE0CE}
+  .btn-line{border-color:var(--teal-ink);color:var(--teal-ink);background:transparent}
+  .btn-line:hover{background:#E3F8F5}
+  .btn-teal{background:var(--teal);color:var(--ink)}
+  .btn-teal:hover{background:#4FE0CE}
+
+  /* hero */
+  .hero{padding:14px 0 24px}
+  .hero-row{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:end}
+  .main-row{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin-top:18px;align-items:start}
+  @media (max-width:860px){.main-row{grid-template-columns:1fr}}
+  @media (max-width:760px){.hero-row{grid-template-columns:1fr;gap:18px}}
+  .eyebrow{font-size:11.5px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;max-width:52ch;line-height:1.4;color:var(--teal-ink);position:relative;padding-top:18px}
+  .eyebrow::before{content:"";position:absolute;top:0;left:0;width:96px;height:6px;background:linear-gradient(90deg,var(--teal) 55%,var(--lime) 55%);border-radius:3px}
+  .hero h1{font-size:clamp(24px,2.8vw,32px);max-width:22ch;margin-top:8px}
+  .hero .lede{font-size:15px;color:var(--ink-2);max-width:46ch;margin-top:0;line-height:1.5}
+  .cta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .calcwrap{margin:0;border-radius:12px;box-shadow:0 24px 60px -24px rgba(15,31,42,.35)}
+  #calculator{font-size:13.5px;line-height:1.4;color:var(--ink)}
+  #calculator .calc{display:grid;grid-template-columns:1fr;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  #calculator .in{padding:14px 16px 12px}
+  #calculator .out{padding:0 16px;background:var(--paper)}
+  #calculator .out.on{padding:12px 16px 14px;border-top:1px solid var(--line)}
+  #calculator h3{margin:0 0 2px;font-size:16px;font-weight:800;letter-spacing:-0.01em}
+  #calculator .sub{margin:0 0 10px;color:var(--ink-3);font-size:12.5px}
+  #calculator label{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin-bottom:5px}
+  #calculator select,#calculator input{width:100%;font:inherit;font-size:13.5px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-width:0}
+  #calculator select:focus,#calculator input:focus{outline:none;border-color:var(--teal-ink)}
+  #calculator input[type=number]{-moz-appearance:textfield}
+  #calculator .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  #calculator .mix{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  #calculator .mix label{font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink-3)}
+  #calculator .hint{font-size:11.5px;color:var(--ink-3);margin:-4px 0 8px}
+  #calculator .hint a{color:var(--teal-ink);font-weight:800;text-decoration:none;cursor:pointer}
+  #calculator .req{background:var(--paper);border-radius:8px;padding:10px;margin:-4px 0 12px}
+  #calculator .req .row{margin-bottom:8px}
+  #calculator .com{margin-top:6px}
+  #calculator .comrow{display:grid;grid-template-columns:minmax(0,1.6fr) 80px 56px 28px;gap:6px;margin-bottom:6px;align-items:center}
+  #calculator .comrow input,#calculator .comrow select{padding:7px 8px;font-size:13px}
+  #calculator .x{border:0;background:none;color:var(--ink-3);cursor:pointer;font-size:18px;line-height:1;padding:0}
+  #calculator .add{border:0;background:none;color:var(--teal-ink);font:inherit;font-weight:800;font-size:13px;cursor:pointer;padding:0}
+  #calculator .btn{font-size:13.5px;padding:9px 14px;cursor:pointer;text-align:center}
+  #calculator .btn-lime{background:var(--lime);color:var(--ink)}
+  #calculator .btn-lime:hover{background:#6CF23A}
+  #calculator .btn-block{width:100%;margin-top:8px;display:block}
+  #calculator .empty{margin:auto;text-align:center;color:var(--ink-3);font-size:13px;max-width:26ch}
+  #calculator table{width:100%;border-collapse:collapse;font-size:13px}
+  #calculator th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:800;text-align:left;padding:0 6px 8px 0}
+  #calculator td{padding:6px 6px 6px 0;border-top:1px solid var(--line);vertical-align:middle}
+  #calculator td.n,#calculator th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #calculator .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+  #calculator .note{font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.4}
+  #calculator .warn{font-size:13px;color:#9A3E2B;background:#FBE9E3;border-radius:8px;padding:9px 11px;margin-top:10px}
+  #calculator .ctas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  #calculator .cap{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  #calculator .cap .row{margin-bottom:6px}
+  #calculator .msg{font-size:13px;margin-top:6px;min-height:1.2em}
+  #calculator .fine{font-size:11px;color:var(--ink-3);margin-top:6px}
+  @media (max-width:760px){#calculator .ctas{grid-template-columns:1fr}}
+  /* per-stream bin size + collection frequency */
+  #calculator .shead,#calculator .srow{display:grid;grid-template-columns:minmax(0,1.25fr) 78px minmax(0,1.35fr) minmax(86px,auto);gap:6px;align-items:center}
+  #calculator .shead{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:800;padding-bottom:6px}
+  #calculator .shead span:last-child,#calculator .srow .bins{text-align:right}
+  #calculator .srow{padding:7px 0;border-top:1px solid var(--line)}
+  #calculator .srow select{padding:6px 6px;font-size:12.5px}
+  #calculator .sname{font-weight:500;min-width:0}
+  #calculator .vol{display:block;font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;margin-left:16px}
+  #calculator .bins{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+  #calculator .bins small{display:block;color:var(--ink-3);font-size:11px}
+  #calculator .info{font-size:12.5px;color:#0B5F55;background:#E3F8F5;border-radius:8px;padding:9px 11px;margin-top:10px}
+  #calculator .wpcta{font-size:13px;margin-top:10px;color:var(--ink)}
+  #calculator .wpcta a{color:var(--teal-ink);font-weight:800}
+  @media (max-width:480px){
+    #calculator .shead{display:none}
+    #calculator .srow{grid-template-columns:78px minmax(0,1fr) auto}
+    #calculator .srow .sname{grid-column:1/-1}
+  }
+
+  /* timeline — the one bold element */
+  .timeline{background:var(--ink);color:#fff;padding:18px 18px 20px;border-radius:12px;overflow:hidden}
+  .timeline h2{font-size:17px;max-width:34ch;line-height:1.25}
+  .timeline .sub{color:#B9C6CE;margin-top:14px;max-width:56ch;font-size:17px}
+  .stages{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px;position:relative;padding-left:26px}
+  .stages::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--lime) 0%,var(--lime) 50%,#5B6C77 50%,#5B6C77 100%)}
+  .stage{position:relative}
+  .stage .dot{width:16px;height:16px;border-radius:50%;background:var(--lime);border:4px solid var(--ink);position:absolute;left:-26px;top:1px;z-index:1}
+  .stage.late .dot{background:#5B6C77}
+  .stage.late .dot.rfi{background:var(--danger)}
+  .stage .n{font-size:11px;color:var(--teal);margin-top:0;font-variant-numeric:tabular-nums}
+  .stage h3{font-size:14px;margin-top:2px;letter-spacing:-0.01em}
+  .stage p{font-size:12px;color:#B9C6CE;margin-top:3px;line-height:1.4}
+  .stage.here h3{color:var(--lime)}
+  .stage.late h3{color:#C9D3D9}
+  .stage .tag{display:inline-block;margin-top:6px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:5px;background:var(--lime);color:var(--ink)}
+  .stage.late .tag{background:var(--danger);color:#fff}
+
+  /* section scaffolding */
+  section.plain{padding:72px 0}
+  section.plain h2{font-size:clamp(28px,4vw,40px);max-width:22ch;position:relative;padding-top:20px}
+  section.plain h2::before{content:"";position:absolute;top:0;left:0;width:64px;height:5px;background:linear-gradient(90deg,var(--teal) 55%,var(--lime) 55%);border-radius:3px}
+  .sec-lede{color:var(--ink-2);margin-top:14px;max-width:56ch}
+
+  /* outputs */
+  .outputs{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:44px}
+  .out{border-top:3px solid var(--teal);padding-top:18px}
+  .out h3{font-size:20px}
+  .out p{margin-top:10px;color:var(--ink-2);font-size:16px}
+  .out .fig{height:120px;margin-top:18px;border:1px solid var(--line);border-radius:6px;background:#fff;position:relative;overflow:hidden}
+  .out svg{width:100%;height:100%;display:block}
+  @media (max-width:760px){.outputs{grid-template-columns:1fr}}
+
+  /* two paths */
+  .paths{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px}
+  .path{background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px}
+  .path.pwc{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .path h3{font-size:24px;color:var(--teal-ink)}
+  .path.pwc h3{color:var(--lime)}
+  .path.pwc .btn-teal{background:var(--lime)}
+  .path.pwc .btn-teal:hover{background:#6CF23A}
+  .path .who{margin-top:6px;font-size:15px;color:var(--ink-3)}
+  .path.pwc .who{color:#B9C6CE}
+  .path ul{margin:20px 0 0;padding:0;list-style:none}
+  .path li{padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+  .path.pwc li{border-top-color:#2F4350}
+  .path .btn{margin-top:26px}
+  .path .price{margin-top:24px;font-size:15px;color:var(--ink-2)}
+  .path.pwc .price{color:#B9C6CE}
+  .path .price strong{font-size:22px;font-weight:800;color:inherit;display:block;letter-spacing:-0.02em}
+  @media (max-width:760px){.paths{grid-template-columns:1fr}}
+
+  /* built by */
+  .by{display:grid;grid-template-columns:1.2fr 1fr;gap:48px;align-items:start;background:#E3F8F5;padding:56px 0;border-top:4px solid var(--teal)}
+  .by-inner{display:grid;grid-template-columns:1.2fr 1fr;gap:48px}
+  .by h2{font-size:clamp(26px,3.4vw,34px)}
+  .by p{margin-top:16px;color:var(--ink-2)}
+  .facts{display:grid;gap:14px;padding-top:6px}
+  .fact{border-left:3px solid var(--teal);padding-left:14px}
+  .fact strong{display:block;font-size:22px;font-weight:800;letter-spacing:-0.02em}
+  .fact span{font-size:14px;color:var(--ink-3)}
+  @media (max-width:760px){.by-inner{grid-template-columns:1fr}}
+
+  /* signage + council */
+  .side{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .side > div{border:1px solid var(--line);border-top:4px solid var(--teal);border-radius:12px;padding:30px;background:#fff}
+  .side h3{font-size:22px}
+  .side p{margin-top:10px;color:var(--ink-2);font-size:16px}
+  .field{display:flex;gap:8px;margin-top:20px}
+  .field input{flex:1;padding:12px 14px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:15px;min-width:0}
+  .field input:focus{border-color:var(--teal-ink);outline:none}
+  @media (max-width:760px){.side{grid-template-columns:1fr}}
+
+  footer{padding:14px 0 18px;border-top:2px solid var(--teal);font-size:14px;color:var(--ink-3);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  footer a{text-decoration:none;color:var(--ink-2)}
+  footer .pwc{display:inline-flex;align-items:center;gap:8px}
+  #pwc-logo{height:30px;width:auto;display:block}
+  .modal{position:fixed;inset:0;background:rgba(15,31,42,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .modal.on{display:flex}
+  .modal .box{background:#fff;border-radius:12px;max-width:560px;width:100%;padding:28px;font-size:15px;line-height:1.55;max-height:85vh;overflow:auto}
+  .modal h3{font-size:20px;margin:0 0 10px}
+  .modal p{margin:0 0 10px;color:var(--ink-2)}
+  .modal .close{margin-top:14px}
+
+  /* ── Embed mode (?embed=1) ── */
+  html.embed, html.embed body{background:transparent}
+  html.embed nav, html.embed .hero-row, html.embed .timeline, html.embed footer, html.embed .modal{display:none !important}
+  html.embed .wrap{max-width:none;padding:0}
+  html.embed .hero{padding:0}
+  html.embed .main-row{display:block;margin:0}
+  html.embed .calcwrap{box-shadow:none}
+  html.embed .wp-powered{display:block}
+  .wp-powered{display:none;font-size:11.5px;color:var(--ink-3);text-align:right;padding:8px 16px 10px;background:var(--paper);border-top:1px solid var(--line)}
+  .wp-powered a{color:var(--teal-ink);font-weight:800;text-decoration:none}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#" aria-label="WastePlanner home"><img src="data:image/png;base64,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" alt="" width="32" height="32"><span><em>Waste</em>Planner</span></a>
+    <div class="links">
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-row">
+      <div class="hero-text">
+        <p class="eyebrow">Waste management planning software for architects, planners and developers</p>
+        <h1>The fastest way to get waste management planning right.</h1>
+      </div>
+      <div>
+        <p class="lede">Bin numbers, room layouts, swept paths and compliance checks for multi-unit and mixed-use developments, from your council's actual guidelines.</p>
+        <div class="cta-row">
+          <a class="btn btn-solid" href="https://wasteplanner.au/?utm_source=landing&utm_medium=hero">Try WastePlanner Software for free</a>
+          <a class="btn btn-line" href="https://www.prowaste.au/request-a-fee-proposal">Get a fee proposal</a>
+        </div>
+      </div>
+    </div>
+    <div class="main-row">
+    <div class="calcwrap" id="calculator">
+<div class="calc">
+  <div class="in">
+    <h3>Bin calculator</h3>
+    <p class="sub">An indicative bin estimate from published generation rates.</p>
+    <div class="row">
+      <div><label for="state">State</label><select id="state"></select></div>
+      <div><label for="council">Council</label><select id="council"><option value="">State defaults</option></select></div>
+    </div>
+    <div class="hint" id="chint"></div>
+    <div class="hint" id="cscope" style="display:none"></div>
+    <div class="req" id="creq" style="display:none">
+      <div class="row"><input id="cname" placeholder="Council name"><input id="cemail" type="email" placeholder="Your email" inputmode="email"></div>
+      <button type="button" class="btn btn-lime" id="csend" style="padding:8px 14px;font-size:13px">Request this council</button>
+      <div class="msg" id="cmsg"></div>
+    </div>
+    <label>Residential mix (dwellings)</label>
+    <div class="mix">
+      <div><label for="m1">1-bed</label><input id="m1" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+      <div><label for="m2">2-bed</label><input id="m2" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+      <div><label for="m3">3-bed+</label><input id="m3" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+      <div><label for="mt">Townhouse</label><input id="mt" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+    </div>
+    <div class="com">
+      <label>Commercial tenancies <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink-3)">(optional)</span></label>
+      <div id="comrows"></div>
+      <button type="button" class="add" id="addcom">+ Add tenancy</button>
+    </div>
+    <button type="button" class="btn btn-teal btn-block" id="go">Estimate bins</button>
+  </div>
+  <div class="out">
+    <div id="empty" style="display:none"></div>
+    <div id="res" style="display:none">
+      <div id="tbl"></div>
+      <div id="notes"></div>
+      <div class="ctas">
+        <a class="btn btn-teal" id="cont" href="https://wasteplanner.au/">Save this and lay out the bin room →</a>
+        <a class="btn btn-line" href="https://www.prowaste.au/request-a-fee-proposal">Get a fee proposal for the WMP</a>
+      </div>
+      <div class="cap">
+        <label>Email me this estimate</label>
+        <div class="row"><input id="nm" placeholder="Name"><input id="em" type="email" placeholder="Email" inputmode="email"></div>
+        <div class="row"><input id="fm" placeholder="Firm"><button type="button" class="btn btn-lime" id="send">Send results</button></div>
+        <div class="msg" id="msg"></div>
+        <a href="https://wasteplanner.au/privacy" target="_blank" rel="noopener" class="fine" style="display:inline-block;color:var(--ink-3)">How we use your details</a>
+      </div>
+      <p class="fine">This calculator provides an indicative estimate only. Generation rates may not be current or complete for every council or state, and council requirements for collection frequency and bin sizes vary. Results do not constitute compliance advice. Confirm requirements with your council or a qualified waste consultant before relying on these figures.</p>
+    </div>
+  </div>
+  <div class="wp-powered">Powered by <a href="https://wasteplanner.au/?utm_source=prowaste&amp;utm_medium=embed&amp;utm_campaign=powered_by" target="_blank" rel="noopener">WastePlanner</a></div>
+</div>
+    </div>
+      <aside class="timeline" id="when">
+        <h2>The right time to think about bins is at concept design stage.</h2>
+    <div class="stages">
+      <div class="stage here">
+        <div class="dot"></div>
+        <div class="n">Stage 1</div>
+        <h3>Concept design</h3>
+        <p>Run the numbers in WastePlanner. Size the store and pick the collection method while the plan is still fluid.</p>
+        <span class="tag">Start here</span>
+      </div>
+      <div class="stage here">
+        <div class="dot"></div>
+        <div class="n">Stage 2</div>
+        <h3>Engage Pro Waste Consultants</h3>
+        <p>Confirm strategy, layout and truck access, and have the WMP prepared by an expert consultant.</p>
+        <span class="tag">Best time</span>
+      </div>
+      <div class="stage late">
+        <div class="dot"></div>
+        <div class="n">Stage 3</div>
+        <h3>DA lodgement</h3>
+        <p>Submit a consultant-prepared WMP, built from your WastePlanner project so it's faster and matches the drawings.</p>
+      </div>
+      <div class="stage late">
+        <div class="dot rfi"></div>
+        <div class="n">Stage 4</div>
+        <h3>Council RFI</h3>
+        <p>If waste is only considered here, it's an RFI. Design changes this late are costly, hard to make, and hold up approval.</p>
+        <span class="tag">Avoid</span>
+      </div>
+    </div>
+      </aside>
+    </div>
+  </header>
+</div>
+
+<div class="wrap">
+  <footer>
+    <span class="pwc"><img id="pwc-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAABrCAYAAABZndSiAAA9zElEQVR42u2dd5gddb3/X5/vzJxt6YWEEAgEMJCEGnoRUESqKCpWQEGDP5SLiAghZc7sJoGIXEC4iHpRL3K9Csi9oNIEpHcILQFCJ5IQkmzaZsuZme/n98fsburumbPnbArO+3nOk+fJzsy3f9r3UyBDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmRYG1LW277fh9ZWh+pqrWivamsVYyy5XMR557Vly7SV4txzq6itrS66P1pbhSiKuOKK1RVrW1XI5/sWbbe5uZVrrqncHvvylx3Gjq0r+lxrq1BdHRIEzdlGybC1wu3xm7/8pcfChTdSW7sLqpVlIC0tFohYvXo1+XwjsBDVN4BnaWubw2WXLcuWbivAgAGH4bpXoxp3+1xNjQCLufjiU7nssqUVaTufPxRj/oPutmZdnaG6+u/Ajyo25vHjjwcaUO1eOOvTxxDHvwOuyDZKhn89BrJggSAyDs/7BHHcizqSJD9rwdqI6ur5+P4DGHMLw4c/wNlnh9kybqHwvCVYOxrXraGYjGEtVFXtDCyt0L45Ds/bs9u9aQzEcRW+X08QLK9Iu3H8SWpq9iKKun/OcSAMG7NNkmFrhinz/Yg4pld/UQRhSDshcDFmJ3K5s1D9Gx9+eC/19Sdmy7iFoq5uHqpvo1p8nY0B2K8i7fq+CxyAtcX3ljGjgE9UrF1jxhcdq7XQ2tqEtS9kmyTDvzID2bRQTQ5fGIKIg+Mcier/EQQ34vsjs+XcwnDBBS2IvIikuGpLnqkMA4mibYHxWFt8PzlODmMOqki7VVX9gT2KtmsMGLMAx3k92yRbKHy/miuuqMkmonu4W23PVRMJUsTBdU8jivZm6tSzaGh4JlvWLQgijyHy9ZTP7s7559dw5ZUtZbWZy41FZHhRQr5mL30a+HnZY21r2xUYXtRclzDLF7IL9C0A555bRb9+I3HdnRAZBewC7IbIOFauvA64KpukjyMDWZuRhCG47h7AbQTBqfj+E9nSbjGYTRSFgNftU4mJcgyDBm0DvFfmnjgSxyEVA1EF1T3w/SEEwZIymeUEHMcpeieYMJDHs62xWTSL0Yh8BpExqO4O7IzIQFT747oeIh2aKbS29skmrIgy/bEZSRSB44xE9SZ8f5dsabcQWPsWqh+033F0T8iNGUgUjSmTQLioHlxC/8Bxtsfa3SsgzOxTdJwiEEURqi9mm2Oz4Hiqqq7Hdc/HdY/FcXZFZAgiXud9axR1CDQ2m64thYF0eFOl+ZXDRDxvNCJX4/u5bHm3AATBYlTfKEpY10jmB5TZ4khgbAnmK3AcF8c5pKxWE3t58XuXRML9EHgt2xybR6QhDNdlFNZChSMRMgZSaagWUG3C2tXd/lRbEQHXTX6OU1o7YQiOczwip2XLu0VAgSdLEDImlLejzThcd2hqBtLBRFSPKqvdlSuHIrJbqgt0eJMg+DDbGhkyBpIGngeqvyaKDgG6/xlzCNYeShyfShRdRRi+gjGlMxK4AN8fkC3xFoHHU0l4yTOfKGvdVI8sWYtNiP54pk/ftowxjkekf8pxZnd0GT4W2DSX6Ina/gHTp79c4pu34Pt9iONTEKnHcUalClqMY3Cc3Ynjk4DfZ8u82TGPOF6CMUO6ldCtBZHRRNF2wPKSW7n5Zoe5c0s3RSX3INsShnsAC3u4x/fHcSgaQJgwmCezLZEh00BKO2BOj94LgiaC4EZUj8Hal1JrIokU+iW+/GUnW+bNjBEj5iPyZqqLdMepJpcb16N25swZheqYHmVGcByDMT29BxFU9yp+2gzEcWMW/5Eh00A2NYJgHlOnfgfXvQdjBha1NSdE5BD22ms4t9zywcdy9ZKI62oKhRpyuRriuIo4riGXMwTBiwcp1X0W9x1ZU2NXruyzeulDQrRZ+nn22SHTpr2E46QL2FM9CLi5B5rEHuRyg3vEQJKL1KOAgOTeJj0uvngAIrunuv+w9j3i+J2M9GwmlJK3T7Ob9Y8PAwFoaHgG37+JXO7cVFHGIkOI4z2BD4qaPubMcRgxousNs2CBsHCh8qtfdZ9767LL+rNqVT+qqvoRxw7QRC63ikJhBUFQ6NG4J00aiusehOpAHGcbrN0G2BZrhyAyGM8bDNRhTBWeV0cU/RE4vf+Svp8xxv1d1GJX1bUMeO34JTyiqo+3xdGcB4avXrRpdV3zKKoTUx7cffB9QxCU5kbpOEf22IsvoRW70dCwA1OnlhaHUls7gjjeOWXcyQs93gcbChD9gBEYszPW7ozIUFTrgFrAItKG6jLgI4x5i0LhTVx30WYJYEyEnSEkaWNGAzug2h+RGkQEkRZUW4CPEHkf130LY+YzadKyHqylkM9XsXKl0K+frve39N6ZIh6+X53q2aStuGJr24Hzz6+htnYbXHcMqrtizHCsHYCIh2qMMa1Y2wgsQPVNqqre5P33lxSlU/+SDKSd3BNFExGpKnphmZgM9gTuKmL6uBDP+wwLFmg3xAlGjPiAq6+euEGK+SuuqGH16pOw9mRaW/fB80ZhrddOzJQwbERkDvn8/aj+niD4Z4nEtxpjZuA4e6CaeKd1BDx1zEHHv8YA5slk/zt7u9UyUENnIA47oHpMHEpc5Xjzj/1owJ9F9M6P3lvxyHP70fubzZgXsLYVkepu1y0hwqMJw2GUch+REKhDeuyOmdyDDKFQ2JtSAxnjeB8cx0vp+fVomYR4OHAscCSwHyK7oprDcZK1X5+BdqT/sVZx3eb2ffgoIv/H7rs/zqmnxr267r6/GyInYcynieN9ERmMiMFxuusrhGEIvEc+/zyq9wB3pvZcu/TSQcANDBgwFGvX3hAWY0akWqc4BpEzUT2aNKb+gQMNcfwCcE4F5iyHMfuj+jmMOZQ43hORPjiObHSNO+ZMNSaKlrPddrPJ5x9G9XaC4OWSNeqPNQOprp5DW9sHGDM6JQMZneKre+N5nyoi3UJb23s0NjrrmdaOoKlpJnAInpdsvPX7JTIcY4bjup+mpWUopaYPnzFjPlOnfh/VOzBmQJcmGhEIw+VE8iCAKDsAqKU9JEowBkdEdsRwgS3oedvsMODBY5fodXcPXnE70ouBU3E8H5G3cJxx3ZqYkov07aitHUVpF9qjgV1Kct/dcL8YjDkUuL3ENw9oN091J81CHLfhOD0LIAyCA1E9EzgRY0bgOOvutQ4i0nX7gkgdxhyAyAFE0bnMnXsfvn8ZQfBwLzCOvRE5F/girtt/HSGnIw1RMelfZBccZxfi+FSsXYDv/x64niB4t9t3ly2roq7uUFx3Q6eNDiaVRiM1ZlR7epMUlNSFOC7vTvncc6sYNOgLiExE9TBc12vvx7rMtes5c4DBOM7RwNFE0UXk8/cQx1fR0PBIr8iFWx0DmTRpGaqLUgWmJRthcApVNSSKKPqDddXTadPOQOQOHOeQzpQqHUFJa/+sXfsbb/fQfPeIeG3XYKR7IiXyHJcGc33FIDJ8Ax6rCUPRCMQR16k2R4uaW45rHHjbcYv77ddr65akS381lYnJcRzCcO8Sif8euO6gsgLCEuZ1BL6f/lxMnOghMj7FHgNr3y/5/sP39yQIbkL1H3jexE4Jev29loYgdmRFTnLIebjucRhzF74/hZtvroyzycSJHvn8hRhzH657JiL9O/d+2r6uTeg7xmnMCDzvIox5mHz+u906x3ieAoUuMyGXsh9KyRwu0nNN3vcPY+jQu3Cc/8F1j+qMjN+YQFpsjTvmW6QO1z0F170X3/85F188uNLHeutMZSKyLPWEilT3Sh+mTj0Z170O6FdUmlqjHYQYM6fUps5U+u7z5IR6L2e/S6zFiNSTAI9DjagdSXcGCgUNwTjiODk5WYxz97GLB/74y0pvea49XQKBLy1DrrVHlN275ADu2q7NpMO22w4FxqS6QBd5jSBoTElQasnnL0LkAVz3G4jUdBLTSmBNMtJaPK+BOXNmlc1EZs3qy7bb/hrX/SkigzuZRiXQIYSJbI/j/IqxY2/g4osHsrXD9118/2KMuRtjjuocZyXmbY2mV00udy7V1X9lypRdMwZCSd5EUtGWFy4M8f0dMOZqjKlNfaAT7WAF1r5aSnOfa82NefvdHf78zgsHTy009xuOaHdmohDVxwGkceAgVUlHCBW0AGJksONw+eqlA35xzPJ+gyq+aqpPlEAAx6dOR5NoAYeWfegSN+IBlJZWfkdEtk1pFkkX/9HQMAqRm3HdyzBmMGHYe6k2OqRs172AuXO/VwYhzNHSci253BklS/ql9tdayOXOoLr6RmbOHMzWCt+vxZhr8bxLEalLJYj2dF+HIXjeQXjeHUyZMqZSn946GYhq/xKeLlSwXdvu3fATcrlRJS14cun9DuPGLU77ymeX1R0ZNdf+7c1nDv3M8vnDQeKu+WHy/Xk0Nj7czhP6i8iLcWg/tKqIC+IWYac2edHkzHedyPz+2AV9hlZ03cLwLawtnlgxMSWNguQOpyhGjtwF6P5OTKR4NoOEgQhJVoS067o/xkhKwvdU0efq6ydg7V247glEUe8R4o2ZPkTyTJnS06SS/4brnl5RraMYQayuPpHW1h9spcwjh8jVuO7Zvcpw1z1/4Lq74bo34ftD/jUZyBVX1LS7K6Yl2isqtmmhFt//FvDNkqWFpC8vpvV6OXbxgJNyxtyy4PVxO//z5d3Ai4qbSFRnc911TQB/H7RsTt2QZcfkjByglhPiNvuzuGDvs7FtEq+dmXShsGkITpUcbzznN0e/NbB/xdbO8xYjMjcVA3GcIRizc8ov74XrDujyEHYkMIzjP0ARj7PkG5/kl7/0UrZ9QNF7ncSZYxHGvFGEqByC6q04zu5lSaM9cWW2Flx3CI5zfg+I4Scw5iclJSUU6SisteZXSr9dF1pbX8TaP26VDERkMq77nZIZbkdap45fqfOWaCL7AdNRLds6s/UxkJUrdwZGpvakEJlfMdXZmO1xnN9iTP+SpazkwLyU5tETFg/4nOPYG8O22iHzHt+/a7Vh/c1j7T/W5gO3CC23D142/+5tlt151zbLL7xryPLPitXDo1AvjMP4IY1VxWv/xHrD0TbBqTYn5vrplROexavIHAZBhOoLqQ8KpEusqPrJbv+eaB4PUFPzPVQ/6paBJes6mvnzi5e5veCCOlR3T+UNqPoGsKDIHjkUz9sxNfPo0Ko6Eo92uHdbq+v8f1qHk8Q77vNMnjyqNCpivpc6gWVHv6xV4ngx1r7fHly5GFW7zji6Yx5x/AaqX2f69Nc3QiQFyHUmY+34lTIXHeu2/je6+rkukPKc+P6JiExKzXA7kssmnndLieO5xPHzRNGLWPsuqlFJY0tKOZ9JPn9UuUd6a4wDORbXTXdxnSzQnIq13J0XSVfp6DsOVRiGiBRN4f3ZjwYcroYbXI8Bbz29J82Ng8GLN0aQWonjq1EdSy53EmG4CMd5sPuNiL2TFS8AL3z5FX7eNKTfEXGbfEPEfN642l9jWcOsBGxBEIdvDx014FlYfl2FZvHx1Mzf2uIX6b/8pcfChWnuP57mootWkc8/hTGndNmHRBLvCxwIdL93ampGIDI61XhEZhMEUZHvXU9Ly+dx3UO63d8djCMxcc1F9UlUn8GYN7B2NcbERFEVjjOSOP4kIifiONsXjdC3FjxvKI5zOGljYWbOHExb2+dSM484fhaR3wNP4rpLaWlpxfMU162hUBgE7InqCRhzFK47YAMvpGTcHxDH36ChYe5G26mtLaD6DGG4vqXCAsNTmUYTRvwB1n5QgqBdPNef7w9B5HKM8VJlTEgKozUTRXeg+j/E8as4zmKglT59HJYt64fjjCCJDfo2rrtzqnxsiYvwT/D9B0sO2N1qGciMGcMIw++lPLAQRa1YO7uXVVE6ffKTzbYMaEPVBfogsi25XC2FQgvGdMtAjlnUbxdj5NeOp0MKTVV88PpuYHRj5pDFwDkEwa1Mnrw9UbQXqgsQeTdtt28ZTwFW/h34+2f+OXTvllX9f95n6KrDPbcFGzudjEQQjBB8dvHg++8ZurT8HE6u+yJx3IRIn26JfqI9jmHWrL5cdNGqLp9bsmQMsGO35qsoKiDScYH9IHBKCu3nEOA3RQ73GBynf1FCkIzlsaJzc9FFq/D9C4jjexHpu9H5SaTvVqLoDkR+Q3X1493OD/yRyZMvReR6HOf4VETL2sOBm1KtZ1vb7hizU9HvJvv2elQvJJ9v6uKpt4BngBuorx9HHF8AnIYxbrtZE6xdiurp3ZauDoIl+P6JG+yJILDk89/HmGuL0pCEUf2CfH5GKrfuKIJ8Xsnni83Dv+E4u6USgJO1foko+iENDf/o4qnVJPFSz+H7NxCGP8V1Tyu6Honb8RG47gGUkdxz62Egvl9NGP48FYddI6U/j8h7vdanZEO3EkW3ovrfuO4comgRQVBo33QDUB1NGB6Jao4o6jKlykTF++cS81OnSsZoFLNs0bY0NQ4Cx67bXhi+hMgZBMEL7Ux1PlOn/hsiu/VUkvj7yMUvcOGPfzR4lzfu2/Xgp/oPHvl+wkDUJHFMORlCm52BcmrZwYZRtKj9HuSAogGFMILm5p2Brs1ehcK+eF7XGmkiSc7v1ERFniSKWhCp6ZKBJVLvoUXrs4scWNT+nAQQNqeuQBgETzJt2hXkcvl1xtRhrozje7F2RknBfzNmzGfy5HPwvMeLRmJ3lPhNL0DtjusawrCY5vEaqpMIgqZU3502bQ5wJr7/IMZcTS43gDBcjbVnEgQPpJjHrgZZyv61Rb61fpvFaNgOWDsx1Z2F60IUzcZxvkBDw3sp2/8Q3/8OUZTD877SLZ1UBc+rplD4fDkMZFMWlOq5a4bvj0XkTzjOqSXZh+GvBEFrLzKPN4HPk8+fRhDczdSp8ztz4QSBJQgaCYJn8f2fEQQzu9uI7zf2/7Y48gVbSKbpwzd3QWN3febxGG1tJ3cyjw40NNzBsmVXlTWeyy96duk7O/7n03d8iVcfOoKwtQoxcUJPQhDDiccv6V9+rEUQNKP6cqrMvK7bB9itiKBwWNF1gsc7CZe1L6P6btF7EJFR9OtXzCOpuLtv0s4bNDenT+gpcgVh+ES7XT0Zg2oz1l6EtSf3KHJ8xoz3gIdTZbMWGczll9el/PKIVHdA8Hx7MGmp++VGrP0GcfwS1p5DENxRJh2SXnk2FbU1X8XzhqWKGYrjRow5q+S8bAn9+QlhuDClt+NnSnAY2YwaiEgVvl9LU1P3i9KnT3IBBn2AvUlSN3wexxmamnkYA1G0BMf5Q6+MJVng+RjzJaZNK7u29QlLBm1nrZ3SsRpx6LFq6eDEiqSA60AYPkkcf41ZszbmFKBcc01b+eal1l/bgvOtt587cPCKj4Yx/lP302/oEuLIxVRJlW0x56M8iJSZW0fkGeL4rFRCgMj+wB+7ECxyqB5SVKKGx9c6YK34/sMYs3uXGlAindUQRQcDz3dpy06TOiUZw1wuv3xVCUSgiSC4kDi+C8/rSxQtIIom0tDwtzLnfWkKogmqVTQ11bWbR4o937fXiXEQ3Inv312OrX6z4+qrq2hsPDXVRbcxEIa/IAhm93C+3ief/x+M+VHR+juwC/PnjwZ6ZJ7eNBpIot6eCTxAnz7/6PYn8hAiTyEyB2Nux/O+i8jQktwaE/PVDSVz7/SaTYgxP6oE8wCINT7byZntsYKIUmipYfXyASAWHANhOBeRbzBjxvxeXafp018HvYFczNL5O/DMHSezZP5IHDfs0EI+edyygePLbkf1KayNiqryiRPE/t08MRYY1a1jQxQ1A0+v95eH26WvYut8CF1HzuyAyA6pskL3xETg+4+heiXWvom1XymbeSR9GZbSe9DF89JKpcXjrBJGvV9ZQX9bM/MAaGzcC5HxqbSPMFyK695Q5lrfRRSFKUysfRAZu2WbsJIAre1w3QNx3f27/TnOvhizS+cla6nBVImp53Xgql4ZS2LPfYA4vq0Snzt2yaCRgpm4RqZXmlf1o625DhwSTUrkuwTB25torW4lilrxLM3LB/L8305kyfwdMCbCVEl/jflqBVp5F3g3lRlLZKf2DLQb2/wTcN2uL+OT778PzF1vDZ8hipZ1e7iSS8aD8P2uJOzxOE7xSPk4VqLoqR6uRQOetx9B8GjZM15fPw7Vo1LXSklcYdNgQdEnEs+2XSkUZuL7tfwrQuRwXLcqpbnvAaZOLbdmzEtA93s80bQNxuy0ZTOQjk2UNilZKQFJ60++tc3AD1Onfi79UFvgd5WSiMTqccaTYdrxNVFaV/aF2E3SM8OPCYLHN9k6GTMbuC8JWLK0re7D7LuOY8XioRgiBD1y7Ctjc2W2shLVF1MxEBhGUkNiY38/tNsDklw8P7bBPVgcvwW8VvRwWbs9rtuVxnVQqv2o+j7G9IwYBEHExReXHwjr+4dg7e9x3cG9ECX+2nop07tmyMZMRORO6utPxfcH8a8DQXVC6oA/kb9XQucBFqRsc/iWz0B6n/AlpiVrLyAI7u61NuL4I8LwoUp87gjFRThdDJ2BfAK0Ndd2tHVju8/8pkMSq3Bnp9bnWFpX9uOle4+hbXUN4uieI4d9sEeZbVjg+aLELJGQPETGbYQoVgOHFLXxqj7WRfsPFL1I9zyPOD50I227iOyTar+IzAGWbNI1VBWmT9+WIPgyQfBHRO7DcfbpUaXGYvC8OanS06zRRI5A9U+IvEA+/yd8/0f4/tFMmjSspCzIWxN8vyZVxcok4WoLqi9X5ByrLkqxVyAp9NUjuB+LBUq8VJqI4wsJgut7UQ0FmMvMmQsr8bnc8v7bg34CK+sJa9UQxW9SG09mSsOmt/1aex+qjThOIiW6luULRjDviQPZ49iH+rBaDgGeK7OVp4kii4hJEQ+yP/CL9dZ8HNZu3238RxyvQvW5Lsb4CFEUQ5HMw6oHb1AdMYq2w3VHpQyInN3r9vsZM4YSRaNRHY3IOILgQGAPRIZ1xijFvVQ3asqUhQTBPTjOWanmI8mom2R1MGZ7RE4lDEOqqhpRnUcQPEkcz0bkRcaNe73XC15tCuRydYThDimjzg0wFd9fhYiUcYYBxqes3Frzr8lAOkL8w/A14viHNDTc0+vtibxYsX0VM0GNDNENat6opc2bzsypCzfLvDrOW4g8i+Mc00l4HMv8V/Zgu/HzGDB0/vgKHKqXCcPGotJP4hU0Ad9314nkjqIDyOVqu3SuSDS4dxkx4tUuCNkLOM5CjBnZbVS6yAHkcgOBpWv1fTQwvChBSObuyYquTVJ5cTywNyL7ozqBMNweGIDj1HYWtlq7NkTvCxzXEoZfKRocuu6arrnbTIpHDUNkGMYc3r52y5g7922C4G6svRN4cqu9SI/jbYDaVBo3VOE4xyNSiXbTXgX02CS9daqMjgOeByJLiKJZqB7R68yjg4FYW7HLbAv7OdVi1nGKNQ79hiz8B88e+KfNNr9BYDeQ3I0StdbwznMTwJrRZbfx3nuNwEsp70FGEsc7rbcWBxf1ohJ5lLPP3niE26WXLip6D5O0vS1tbXut9/9747pSNPuvtStILjPLx9SpE6iv99s9FB/C836L552D6x6IMSMQqSWOE4/Hcu4Re7ZfXkD18lQxJl3Nc8cdaUf/jRmI40zAdSdjzP2I3Ed9/ZfKiVnYjAxkcFFNd33Cn6bAXbHfJlj/TctA1s4XlebXkaVz7cRwicTzClE0AzgE37+YIPhoEzKvirVlVHbV9RR0RRi207tzeOio1s266VXfIF6vepUb8dE7O7Fk/g4jJirledP86lchqrNTemINxHHWBPVdfnkdIgd3a5ZJiNKjRfbj34tepLuuQeTw9f5yUCpvmuT+o7z9EgRHEQS347oP4Th5HGdfRJLI+83BLLrCiBGXEkU3tQt2ldBq1jAUqMZ1jwJu4cMP76C+fh+2JljbtyQGsunRYzXVbNJOqrag2pry14S1S4nj97D2eaLo/4jjSageTnPzYfj+FKZNe2OTMr+Eq6+uxOfGvkJOYdj6IXkCWJxtN/uWUn0Ja1evQwwEwpZqFswbM6A58Y4qd06fI4o0BREXRNZc3Dc1jUN1+27dd+N4OY4zu4ik9yRR1JqC4B3YbjpKygnAuKIEO/nmSz3OhHDhhSPI53+LyF04zueAuk6GUSqz6Ej73Zs4++yQFSsmUij8AtAeayNd7YEOidp1j0X1PvL5r21FLCRHpQvbVfas9zgIedPcgXgeFAq/xnF+TRxLig2vxHEMtOJ5qwjDpZ0pQjavJKEYU5F+9OuHo7qh7VGTdkaiSNkR3+WgUHiTqqrGDezaxtL4wYja5jaqAPjmN+vYfvs+zJz5ESKl9deYZ4njZoypK0pA1g4oFDkY163qNv8VvM1uu80r0v4crH0H1+06Kj2x0+9HGA4FFrJs2Wgcp3g5gYTQP9Ojuff9AxD5HZ63e6c5olRhZ+1U/1H0JqqXIrITIlN6TVtJ8oadg+8/CUzF83bp1CQqxUjCEIwZBPyWadOgvv5/tnj2YYxusX1L9kpTT193N1knVeczbdpstm5YrK2YV4huTCpRANn2pEV12/yF1Ys220hnzVqB7y9ig9TXltUrBlTffvnFPlNzLo7ZCWv/BPys5DbieD4ib2HMnikSK+6J79cSBM0Ui8FIUtk8UtSDJwiayOefQmT3btsWGYrn7QMsxPM+geP0L5puXbXAhhHwxVFfvw+qt+A4O3SboHD98XYwjERabyKKFgLPI/IX2tru5dJLF5PPn9H5TG8iCG7E9+8lDL8NnIExYzq9wboriVCKecuYKhzn59TXv8K0aS9v4XSj0H6yJRWt9DbhNU9yVt7dshlIMjEOGTpRFaMibEDg1IKgQ9tcZxSwaRlIff0Youh4RPqjOhDVjUraat2qmNxXqTJQKLRi7d0lax8JoWklCJ4pykASgrMN8Al8/zVUDywa/2HtIyml2r8D3ypqArL2SOBOVPdLlYFX9W2SKPhSNI8BWHs9npeOeSTu6xDHC7H2ReBpVF/G2ndobZ23Qf4t1U1HmZJA3ku5+OLrqao6CtWT2wt/bYfneZ0X5z1lKEntkiEUCgG+/6Ut3ENrJapxu4tu98Tc2ndpa5u0SXqVMPVWkhIHWzgDybAOHtqR8PilNG0gk1jASJ2JZVSPJNhyEMerETmBqqpPd5tCRhDUggqo/pbp03suAarOTuXe6Lp1WLszYRjiuiO7vf+IoqWovpTyED1HFC3HmK5L4q6JRQGYkKqWRBy/SD6/qmiK73XxHVz3gFTMI6kVMRuRa/G8e5gy5YMtcqNfdtky4DbgNnx/AMbsQxjuS5JnbF9gGK5b08kUSmEoSWW944D9gae24OO+pD2rhJdC8IgJgq2mTG/GQDYXhJjF+oHIBtVkMZ6glvHALZu0T0HwT3z/m7S1/RHPO6JbQplEzTYB5SV9i+PnUW3DmKoUjOR7OM4qRLwiF+hvsuee6dythw17m4ULX8OYg7qNB4F9yOevTMVAkr8/X5JW5vt9EDkrFfFMih3dRC73Qy65ZOlWs+eTdO7/aP9dwaxZfWlu3oM43hvVg4HDENmx09xVXPjoqGlxwhbNQKqqFtPa2oRIddGgWRiE7+9GELy2NSzpxzN1wFYCKzJvo1ZRBUWOPkI3A4NPTA+nUyg83mki6YpQw63U1z9f3g40iatrMbNQEhtwNK77hRRE9uHUEcxJnMijRQmVSH9c94eIDCka/xHHMcY8U+I8HAjsmlK7eY7Vq88pmXmIVG1RB+Cii1YRBI/j+9eRz5+G6j7AqcTxY6m9uBKt5WBuvnnLNZG3ta3GmHdSZZ92nP4Ys/vWQsMyBrIZoVZeiFs0Wn8VknsQGVO7uO/ozdKxIHifOP46YfhsZ+zN+kQyilpQ/U2P7j7WRj6/CpHnU+dSSlM+Nu39x5rx3Jcq5UOa4KwkgHAprvtKadKEnYDrOindg28oqb7ImjEM7nV33nI1FN+/BdXjiePfpWIiqmDMrsyZU1P5A1qhglKJK/erqebecQyqR2YMJENReC4vW3TJBoKJgjgMxJg9NlvnZsx4D2u/ThxvSNyTLLN/oaGh/DTjCQN6piLBZ4n0/xHWlkq8XyaOP6gIcU3cIl+gUFhW4ns7pbqcj6LW1OVxN8Toisxzd2hoGIXv71kmwV2J6gXE8Rsp16QfYdi3hP2WViusXOp51edS5QpLnjmpotmKff9MfP/ojIF8zLBw4LKFory7MQZiPDGqctZmMWN1YPr0N1D9GtbOXUcajONWVP8TKhSnIvICYRiXTdwSxvY6M2a8WyLBWojISxVhIEkfZq+TtysdgemfijlBG9DUAyLSB5EJJdXWKb2NHbH2Doz5O0FwcJlMpBHVB1JlKlA11NTkUq5PKUFzIys4Ow8Tx60pzVg7AadXaE2Ox3VvQOROfP/nXdbWyRjI1ofnhFBF/6zrrYh4YNtURakZsLx/n03drxNX9hlywvL+A9sP8jxUv0Icv92ZVkb1foy5v2INJi6oy8pmIIkXyyM9YGxKcrFbCQ3IYkxPMhW7KZPteRhTurnGmIMRGdtrDGTGjGHAH3HdPXGcbYAb8f19y/xqUyqtTCSmubk51RfjeGXqhI+wN+eeW6l7o7nACykZIhhzEb5fXtLS6dO3oyM+S8TD887FmPuprz8lYyAfE4gT3ROHtslUAUbR2C6M2+xvjNrPqDEn3z5wxfJN2Z/PLBxWF7c6v7GR/PX4JX12b2cirxDHp2Lt++0H6zcV9rtfgOobZTMQaxXVh3toYniIOC4/dW0cr6ZQKN2xwJjmouNPKnvWYO2Ykr49caKH6o8xxqR0kTW4bvrF8P0BFAr/TS53IGGY3BU5zi4Ycxu+f2wZDHmPlP1tYtCg5pTzvDDlXgKRsQwZcmxFdngQFNrroKRr25jhiNxIff2uPWQe27bnJtu9M4AzcXsei+rN5PP/xeTJO5U7rIyBbGY0D1z9qqo8GBfsM1HE9zyRA+8auvysvw5dcf/dQxpXbuSw7kAQHEEQfJGrr66oV82xSpXjtF7mVJuTnJwcouL+/dgl/b8AQEPDc4T6beL498yd+9eKTkLCjJ4sy4SUuO9+iLVze/iFecTxm2X3QfUtVq78Zw8YWDqPKhFB5BslFV8aMeJHGHNMatfYJCZmRKpvX3BBHSK/JZf79DrxKwmxGoXIbeTzl3LJJaXld5s69QREDi/a52TOX2XUqHQ5x6z9AGtXpWLWIi5wOVOnTujyuYaGnQiCawmCq4quief9iTBMd9cWx+A4+2DtPfj+VztzsaU7T58liu7CdY/cIGNCMp8Onnc6nvcw9fXf4fLL63q65bM4kM2Mh4To5GX2tEWrVrQ9uQMtGzxwySXb4XljsHY/RD6L6hhgO+L4Es47r61S/ThCcVnSf5ZbZX6gYRKc4riynY3tH479aNBlLXMaZzx0VPAAV1/9GLfc0ht5yZ4ty7ySRPG+iuv2LKAu8QB6DmN263E/knQiz3DNNaWvi+pbJRRk+gyql6A6o9tLYd/PIXI+xtSnDs7r0HKiaCq+/28MGvQBH344gFxuKPDaOnc7555bRd++1+F5n99o8GNSV74Gx7kY+Cr5/I2o/i8wt8vcdr4/ADgFuAyRmlRzIvJMarftPn0W09Q0D2MmFGVOyX3ErjjOPeTzf0LkXpJSsS7WjgI+RRx/hlxuOGG4HNe9Gui6fPGUKQvJ53+BMdNTjSthIjth7R9Q/T75/B9RfQrP+4CqqpW8/37EoEEe0IekLO3eiHwZOBrHyXWZbqcjp5jrjiSK/oOmpqfpYdmBjIFsAVjHTOX7w4mivfG8PbD2UFT3QXUknmc6paY4XoBIxZLIHfEP3JrFA69yXL6vUXsbAhqDiKl2PPK1ew7c87MLmy+4Z9vz3u2laXiFOF6JMf16TMBVHynTtHYfqt8ow4SWZBjuGfN5jjguIJJLQewFY+qprx9HEFyH583lkksaAeXmmx3mzRtOHO+H6g8w5uiS04XEMbjuCcTxfixbtoDq6v6o9sFxDgHe6tQ8+vb9Ka57ereR82tMJztizDSi6MfAa/j+64i8gbXLAYsxA4BPAPtizG6d89k944AoakP1b6nHduGFq/H9p1MxkI65MGYwxpwDnNO+xnQ6lVgLhQK47gCi6Bjgl91+r6rqOlpbv4Ln7ZEqSWbChAXHOQxjDiMMC4ThQsJwJYMGRYh4QB2qw/G8ms530owtoSe3MnfunEwD2doxZcrXcZxTUN2HXG505yZdv3pborL/jSCoCCH//Iq+g1vb3J+7Ob6uG0uUrCBGEfTo2K0aAm29w0AaG19n8OAFiPTrIfFWysjp037wngBWY0xdyfmZkgv0Vly3ZwlDly9/iX79Xsdx9kgV6wKC636VKDqVQuEN8vnFQKE9HmIkjrN9e8T6+hoSJRDOpEpgovnE7WathIEMGrQThcJZqZl9kp8MRGoxZl9E9u1ybGmz97outLX9g1dfLTVo838Jw+8hIqnWuaPvxQWYL+P7v+5WiJk0aRlBcAFxfAfGVKf87hqmIJJrNw2u+/dSq086DoThQqIozy239DhBbHYHsqVAZCnwOTxv9DoV2tYvFpRcFH+BadP+hO+f2K7y9wifXdx3TFvo/tmt5uudmscG/VJsrK021u/cN3Tls702/muuaUP1uR5dpCf3H/8kDF8vqw+rV7+PyEs9qmWR9PtDVqx4tUdtX3llC8bcVNL4E3OWwXHG4LqH4bqfwvMOxnGSWvFrE5QkIeQ84vjp1G2svQdFHKwdtpZpdQ4i1+A4pRWQ6iCGXVXRS8s8OoJZHWdmyQRwhx0eQfXJitYsSRju/sBuRZ/1/b9jrd9ZOK80LXvNunT8Si0olgihFriQ6dPLqqmUMZAtBQ0N96DqpzJfOM4QPO9U4A5EHmHatN8ydeoJXHLJdpx/fioXz+OX9jvVcd17HY8jtCBdJJpWrBJbywV3b7Oi9/NyiTzRYwYCrzBjxodltZ/Us+hZTqWkD7O5/PIe11bA2huJojdLImwbI8jrS7VJdHyMyA9QPQ3V1pKJfjK+4Wt9U1m1Kk8Y3orr0usBiuuPJ0kmeTm+/0jJ73/7260YM4s4jivW7yThZz/g+JRv/IwourxkBlyJuUv2Qz35/H+X+7nMhLVlaSFXE8cH4ronF01v3mEbNWY8jjOeMDwDz/sQ1327vVLjPETeAhYAzRRyEYv7m52Pu9+MOfL+0xRzjiPkNOyCeQioJRZlyl3bLL9uk4w/jl9CpA2Rqh6k+H607LQqydzeTxz/sIcH82nKCa4Mgg8JgktQ/e9uE0aWfMpdKBRuJJ+/j3xeUP0bnvfF1PVG1mgw61ahvOKK1Vx00XeAZhzn9HVMrb3NPMLwd4hcWgaz/gvG/Ceue3ZJ81BMY4NT8P2fFy2AFwSWm2+exJw5zRgzBcdxKlZ4q3shB+J4JnPmTK/IJzOqvQUhKZb0E+L43ZLNDMYIxmyL6x6K530Lx5kJ/Akr/yB0HjPVLU9s9+mHH9t+r9mPGcf80IjJabQR5qGKOKBqm1T1vDuHLrtsk9VFNOZVVBeV7Eobx4oxD1WoF8+j+lFJfUjMKRHGvFB2675/C3Gc76wqWC48D8LwEeAniChBYHGcGURRYw9MONts8D+zZq1A9Szi+EeoLu5VbSTprxKG19K37zk9LhfcQcCbmy8iDP9a0TruxuyPMRNSPX/qqTFBkMfab6L6bsX60ZUQobqKOD6PfH5yOfceGQPZspnIPKy9GNW28uyjArGL8WJ3+G5vVO9/8h21ex97b23d4OXVGpsu66NJDuJY37GWr981dPl/bOKxL0H19ZLG3VGEx3XnVagXHwHPlsxAoJGWlpcrNA8ziePzUV3VY4JsTIekfi+u+zWCYEnn36ZNm42130d1ZUnfV91uo7EOQRCRz1+JtUcTRTeiuhrPW7esbrmMw3XB2rew9nTy+XO54IKWsr+bML8ziKL/WsezqqfSfWKOehOR5hLX+4/E8acpFH6JalPn3FVCW3OcjgzOjwMnEAQ/r6jMV+b7NeRypPol7mZbqumoKtUYPM/B2t5PG11f/yfi+LrOw6cKKGIErAOxaS/m1P6zJvm/KPmbWKgb0MguBzzJQafcyoQT/sLQUe8mz9kultwoGCUO+YuFk+4euvwvm2UtVJ9KvadyOaiuBpE5TJ68uELEO0L1CTwvfR+qqkD1XWbOXFBBZnoVcBxRdA+qMZ5Ht/byDtu263ZImx8SRVOoqztlo8WmEqL1Bax9DLB4XvJeB8HpINod/5+4y77Fgw+abvr8Evn8Gah+kjD8GdbOA2xnn9IwlI5xOA6dEnkcv04UTcHawwiCmyostDTi+98GTsPaFzGGVMyvQ0PsmDPVBUTRZbS2fopp017sQT/eJgi+hzGfJIquxtr3OsvbljJ3HX1K9kCMtU8DE1m58pge3RcVU2x6/Oa4cTFz5/6atrbhqVJhqz62BTOQO2htXZgisMjiee9ukj7V1QU0Nx+K6x6AAGH4wLCd3nzVuPHpLU0D+7au7kPU6oAojhtTVdNM38FL6Tf0I/oOWUK/oUuormtC1aDWoHbjSy0uqCo20jeMYcZHg5b/4Tkh3Ixr8WfCsF9qu3TiuXNvRfsQx3+mtXVI6nTeieT6OFTY2Of7j+H7J2LM4YThlxA5BNXdgKr2iPS1z5cFVrYX6LoP1f8p6uodBA/g+4+3f/9oYFdUt0Gkpr0E6ypE5qP6Kqr3s912L/LQQ1EKYvg88DwXXTSd2toDCMMjENkH1TGIbAfkOsu7rjsG2iv3rSCOXyOKZuM499Hc/A9mzVrRm2IL06bdhO/fgeMcTxieRFLlcFR7XzfWzwKq/8Ta54H7cN2/VqQq5LRps4HZzJzZQBQdTqFwJCJ7kXh3DQGcddZ+TZ+0nWEsxtq5WPscjnM31j6F7zf32nHNbEZbMC65ZF88715EBhDLyc5M/29fjBi/dP7wr6l1T1aVMU6VuGJiHCngegWMG2Otg9p2LWUjKy5OonvaFlWMfVkdbmxri256YPjqRdmkb8FIKvgNxZid2i+0a0mC8FZh7QfAu8CSohe43eH882vo18+hqUnp0ycs61vrMkMDDCCKBpLLDW/vfx+gmqSQc3P7OObjeYtYunR5u1fc5sGllw6ktXUYxozC2qGIdHg3NiOyBGvfo61tMZdd1vsVIc89t4o+fQaQyw0GRiIyGNU6RJx2Rr+6PRXOP4EljBixrL1QWu/Le9mp3MLh+z9C9ZvIh4cR/KpTkjhDGbC8pXps1OqdIWLGq2W0WjNMPBFjkpXVtRZZLWisWKurBHlHVedaY38Xi/PkfYOWrcgmOkOGDBkD+fgxkD5YuxcNDV2aAA96n5ohfQYORdkugj0k1l1wGATqqhVFaQMWiNWXMHZubrX56PadNm2W3wwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgxrI3PjzVA5+H4tzc0OtbVtFQtA21IwZcoYXPf09gjvV7LFzpAhS+eeoVz88pceCxeegsgpWDuO2tpqRD4in38G1d8TBM9+LMbpOGPI5S6htfUVIGMgGTJkDCRDWbjkkm1ZuPCXuO5JRNH7GPME1rYCOyDyPYw5C9//N4LgN1v9WI2J2ysAxutpXdWInI9qS3sCxE2LIDgC+CbW+gTBgmxTZtikxyKbggw9gu/Xksv9J45zEnE8GdW98P2vEgTfQvUYrJ1AHL+C6/6C+vp9Prbz0NTkAOcAn9os7Vt7OFVV36G6OpdtygyZBpJh64DqV6iuPp62tn8nn5+5nlQcAa/g+2di7cV43qoN3p8yZQyOMwHV/jjOEqx9iiB4fyOMaizG9MX3n8L3BwFHAttgzGJc91EmT94wAeTFFw+mpuYwVEcABeJ4Lg0NT6zzTEPD9lg7GmufaS/ktXabOwA70qfPc1x44epumOi+wI7tgtggguDTWCuApU+fp9Z51/dHI7I/MAjVZcDjG4w3SZa4D7ncq0yevJjp0/cjDPduz7T6Cg0NT631veFYOw4YTaEA1h5BEOwMGKx9jyBYUx+lvn4v4ngfROpQXdTedqatZMgYSIbNgIkTPYz5Fm1tq6iuvrob88pc4PQNNBeRAJHvtWcUbUO1GpGl+P5lzJ175TrV0oyZgrV74vvfwZgbgBGoGkT6EUVvEARn4PtPrNXm4cCvge2B5UAdrluL799KdfX3mTRpGQBh+FWMacBx9gFeXY85fgNjLmHFikOA7opE1eM4R2FtNSJDUb0NEQFaaGo6AngN3x8AXIIxZ6NahWozIn0wZjFBcA6+f/ta2sxuGHMHhcIP8f2xxPHZiERAfzwvxvf/A/gJQRARx5/EdX+FanV7OYVrsTbGGBfVa4BJ+H41xsxEdWL7PLchMgRjFuH7FxAEN2ebOUNmwsqwabH99sOBPbF2Nhdf/H4JWosAeXK5H6N6E8bsheoY4vgg4FFyucsZO/a7673j4DijEPkP4L8oFPbFdcei+iVgJKrT8f3EfHP++TWoXgXEiByG6l6ojieOJyOyI62tfdcRnkSqiOMNPRGNcYFqHKd7L8Uo+n/E8VHAfFQfRHV/VPcjig4D3gZA5Axc98eIXIcxe+F544iiA4ElqP47s2b1Xec8ingYcyGwJ3A8qnsQx+Ow9q/kcudjzBEA9O17F6oHANdhDKh+ETiAMJxAGP57+zg+izHnozoL192TQmEv4vhQVF8hqS+RIUOmgWTYxGhrG0B19QDi+I2S3ps6dRdyuR9QKNxGPv//1vrL+/j+1wnDx4BL8P1b1yrBGlFV1Yfm5v8ln//pWu/8Gd8/DpGv4brDgPn06zcU2Blrf0MQzF7r2cu54opr1ymDKqJJpceNMjpFxBYdz4wZ8znnnGVss00BWLmO2agDYXgHqu8RBP+31v8uxPdvR+QiVq3asVPLMUZR9YAa4HR8/6O1NDcfaz+PtYcD93PRRauAVeTzixCB6up5TJr07nqt70MUtQG/X6vY0WJ8/2QgyjZyhkwDybDpkcu57WU8Syv447qfxHFqiOObNmLuakb191RXbw+M7fx/a11aWlqBWzd4R+QNHKeWKOoo9rMEeAtjvoLvf4oLLqjrfLYSNbQ3hn79PJJ4KtMFk3lnHeYxc+ZgguA4jPkKEJPLuRsIdap3EwQfrceIlhHHyzFmmw00tOTv3kbm5wWqqqoQuZDJk3daa64LBIHNNnKGTAPJsDlQIAwV6FfSW6q7UijEJJXTNoS176AKIjsBD7cTQUF1FdXVG6uWaNtrZksnE5o69cd43n/iOPfTr988fP9F4E7gDoKgcbPM1pQpu5LLfZ04/jRhuBOqAxBpQjXaCNGPsfa9Df7f87S93KuTut3Fi+9i4MBrcd3vk8t9g3x+LiKPAv+7zr1RhgyZBpJh0+0a04i1i4Gx69RmLgYRB7B4XtTFd+N2RuNtQFQbG9OZXBoa/kEcH0ocn4bq08C+eN5vMeaedaTw7hmdk7oeejH4/vHkck+iejYib6E6E9UjUL0MEXeDOxhVBSoTxX/NNW3U15/bfsf0s/bvTsSYR8nnJ1VsjBkyDSRDhtR48cWPGDv2GRznMwTBHkybtnFPpQsv7EtNzXRE/psgeBrVhTiOh+qQLr68DcaAMQvL6l8QfAjcBNyE71dTKJxGLvcrHOcc4MJ1nnUc3QijG4yI6fKOZOPMccOHJ070EJkFNGLMp5g6df5ajOVTFRXgXFe7mY+ngaeB6fj+aFR/BfhMn34z8Fa2oTNkGkiGTYfEzfZ6HCeH6lRuvnnjZpXa2q9QW/tv7SYpgMcxBqz9dBdfPpG2tlUY07NUIaqC7++5HvFs5dVXf0MYfoDIrmsR/NV4HhQK1es8f/XVVYgcDKx7R5DEd7DB/1dV6Ua1JoDBgwegOoooenYd5pG0PwEwOE5ckTWJog3XYNKkYUyePGq9+Xgb1ZtwnCoKhR2yzZwh00AybA7cTRheTy73PV59NaK+/lLi+B0goq2tjtraLwBX0db2IHV1fwVg0KDZNDbeheueRxA8h7V/A1qpra2jtfUsHOdkCoXr8P33etSj+vpD8Ly/EgRX09JyNVVVK2hs9Bgy5FhERmDt62sxm1fbJfcz8f2LCIJmZs3qS2PjhYjsBrSux0DacByAkfi+SxDEgALN7RrGXvj+SOBDYASNjYsYPnwly5Ytxpjx+P42nRfjQfAFRI4ljkG1H8klvPZozKqLMQbC8FNMnPg2225bB1QTBIvwvKtwnP0IgtOxdjaJCWsQIidhbSvGvJdt4wyZBpJh0yMIIlQvoFD4GXAK1r4IPIvIY1RVvY7Ir7H2OYw5szMi+7zz2oii7xPHLyByMyJPAXfT0vI8xlxJFN1OoTBtvZaqUa2jtVU2YjbyyOXW7GPXfZMoegTH8amufhm4l8GDH0HkNuL4JcLw+s53+/V7jELhf8nlfoDIE+Tzd9Da+gxwCKpXAn2J4zVSvTEvY+3bGDMdz7sf35/QPg8FVH+P4+yAMY8hcj/GzGbIkGM577w2VK/AmLGIPEI+fwNB8DdUf4q104BmHOe/yOd/0M6kHFzXQ2RDbcbzpD3wsmq9ObiHQuEtjLmWESMewJjngOsBxXFuQ6Q/8CjwKCL3IPICxpyMtTPI59/JNnKGjIFk2FxMpJl8/sJ2k4+PyHOovocxf0T1K6h+lqlT1yVSM2a8w+rVxxDHZyHyLCItGPMA1p7Kttt+mcsuW7peKzcCeQYNat2gfWsfpK3NJ4oSyX7y5EWofokw/CIi/4fIKkRew9ofAccwY8aaviRuvd+ire1cjJmDSFt7W6cCt6I6mThesNZYPySOvwr8AdWPcJxwrZ5cRxh+A5GHMGYxcCWO82z7e9cRRV9o934agurbqH6FfP4a4KsYcxuqSYxGHL9PFE2lwwNtbaxYsRIRH2tvXW8N3sdxTsbaq1Bdish9wLUA+P4txPEhWDsJx3kNWIXqbcTx8QTB9I3e22TIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTI8HHF/wdTPuQf0ElTVQAAAABJRU5ErkJggg==" alt="Pro Waste Consultants" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span style="display:none">Pro Waste Consultants</span> &nbsp;·&nbsp; A Pro Waste Consultants product</span>
+    <span><a href="https://wasteplanner.au">wasteplanner.au</a> &nbsp;&nbsp; <a href="https://www.prowaste.au">prowaste.au</a> &nbsp;&nbsp; <a href="mailto:info@prowaste.au">info@prowaste.au</a> &nbsp;&nbsp; <a href="https://wasteplanner.au/terms" target="_blank" rel="noopener">Terms</a> &nbsp;&nbsp; <a href="https://wasteplanner.au/privacy" target="_blank" rel="noopener">Privacy</a></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+// ── Engine: rate profiles, council overrides, commercial uses, formulas.
+// Lifted verbatim from WastePlanner's bin calculator so the numbers match the app.
+const COMM={
+  // Alphabetical by label. metric = input field placeholder. defaultDays = pre-fill for Days/wk.
+  // For uses with multiple input metrics (e.g. beds vs floor area), each variant is a separate entry.
+  backpackers:              {label:"Backpackers accommodation (per bed)",          metric:"Beds (no.)",           defaultDays:7},
+  backpackers_sydney:       {label:"Backpackers accommodation (per m²)",           metric:"m² (NLA)",             defaultDays:7},
+  bakery:                   {label:"Bakery",                                        metric:"m² (NLA)",             defaultDays:7},
+  banks:                    {label:"Banks",                                         metric:"m² (NLA)",             defaultDays:5},
+  bar_club_function:        {label:"Bar / club / function venue",                   metric:"m² (NLA)",             defaultDays:7},
+  boarding_house:           {label:"Boarding house / guest house (per occupant)",   metric:"Occupants (no.)",      defaultDays:7},
+  boarding_house_sydney:    {label:"Boarding house / guest house (per m²)",         metric:"m² (NLA)",             defaultDays:7},
+  bulky_goods:              {label:"Bulky goods / department store",                metric:"m² (NLA)",             defaultDays:7},
+  butcher:                  {label:"Butcher",                                        metric:"m² (NLA)",             defaultDays:7},
+  cafe:                     {label:"Cafe",                                           metric:"m² (NLA)",             defaultDays:7},
+  cattery:                  {label:"Cattery",                                        metric:"Cats (no.)",           defaultDays:7},
+  childcare:                {label:"Childcare",                                      metric:"m² (NLA)",             defaultDays:5},
+  community_library:        {label:"Community / library",                            metric:"m² (NLA)",             defaultDays:5},
+  convention_centre:        {label:"Convention / conference centre",                 metric:"m² (NLA)",             defaultDays:5},
+  convenience_store:        {label:"Convenience store",                              metric:"m² (NLA)",             defaultDays:7},
+  delicatessen:             {label:"Delicatessen",                                   metric:"m² (NLA)",             defaultDays:7},
+  education_area:           {label:"Education / training (per m²)",                 metric:"m² teaching area",     defaultDays:5},
+  education_students:       {label:"Education / training (per student)",             metric:"Students (no.)",       defaultDays:5},
+  entertainment_venue:      {label:"Entertainment venue",                            metric:"m² (NLA)",             defaultDays:7},
+  factories:                {label:"Factories",                                      metric:"m² (NLA)",             defaultDays:5},
+  fish_shop:                {label:"Fish shop",                                      metric:"m² (NLA)",             defaultDays:7},
+  florist:                  {label:"Florist / plant shop",                           metric:"m² (NLA)",             defaultDays:7},
+  function_room:            {label:"Function room",                                  metric:"m² (NLA)",             defaultDays:7},
+  garden_courtyards:        {label:"Garden areas / courtyards",                      metric:"m² (NLA)",             defaultDays:7},
+  general_retail_large:     {label:"General retail (large >100m²)",                 metric:"m² (NLA)",             defaultDays:7},
+  retail_nonfood:           {label:"General retail (non-food)",                      metric:"m² (NLA)",             defaultDays:7},
+  general_retail_small:     {label:"General retail (small ≤100m²)",                 metric:"m² (NLA)",             defaultDays:7},
+  greengrocer:              {label:"Greengrocer",                                    metric:"m² (NLA)",             defaultDays:7},
+  gym:                      {label:"Gym",                                            metric:"m² (NLA)",             defaultDays:7},
+  hairdresser:              {label:"Hairdresser / salon",                            metric:"m² (NLA)",             defaultDays:7},
+  hotel_beds:               {label:"Hotel / motel (by bed count)",                  metric:"Beds (no.)",           defaultDays:7},
+  hotel_area:               {label:"Hotel / motel (by floor area)",                 metric:"m² (NLA)",             defaultDays:7},
+  independent_living:       {label:"Independent living",                             metric:"Apartments (no.)",     defaultDays:7},
+  kitchen_dining:           {label:"Kitchen / dining",                               metric:"m² (NLA)",             defaultDays:7},
+  licensed_club:            {label:"Licensed club",                                  metric:"m² (NLA)",             defaultDays:7},
+  office:                   {label:"Office",                                          metric:"m² (NLA)",             defaultDays:5},
+  restaurant:               {label:"Restaurant",                                     metric:"m² (NLA)",             defaultDays:7},
+  retirement_village:       {label:"Retirement village",                             metric:"Apartments (no.)",     defaultDays:7},
+  serviced_apartments:      {label:"Serviced apartments (per apartment)",            metric:"Apartments (no.)",     defaultDays:7},
+  serviced_apartments_sydney:{label:"Serviced apartments (per m²)",                 metric:"m² (NLA)",             defaultDays:7},
+  show_room:                {label:"Showroom",                                       metric:"m² (NLA)",             defaultDays:7},
+  specialised_grocery:      {label:"Specialised grocery",                            metric:"m² (NLA)",             defaultDays:7},
+  student_accommodation:    {label:"Student accommodation",                          metric:"Occupants (no.)",      defaultDays:7},
+  supermarket:              {label:"Supermarket",                                    metric:"m² (NLA)",             defaultDays:7},
+  takeaway:                 {label:"Takeaway",                                       metric:"m² (NLA)",             defaultDays:7},
+  warehouse:                {label:"Warehouse",                                      metric:"m² (NLA)",             defaultDays:5},
+};
+
+// ── STATE PROFILES ────────────────────────────────────────────────────────────
+// streams: which waste streams this state/territory uses.
+// resRates: L/week per dwelling (all residential types).
+// comRates: rate objects per use type. Each rate object must include:
+//   { rate, unitValue, unit }
+//   unit drives weeklyL() — must match exactly:
+//     "L/Day/100m2"      → rate × (m² / 100) × days
+//     "L/Week/100m2"     → rate × (m² / 100)          [no days multiplier]
+//     "L/Bed/Day"        → rate × beds × days
+//     "L/Bed/Week"       → rate × beds
+//     "L/Occupant/Week"  → rate × occupants
+//     "L/Apartment/Week" → rate × apartments
+//     "L/Student/Week"   → rate × students
+//     "L/Cat/Week"       → rate × cats
+// Where a council uses a different unit for the same use (e.g. CoS childcare
+// is L/Day/100m² but CoM is L/Week/100m²), the council profile overrides both
+// rate AND unit so the correct formula is applied.
+const PROFILES={
+  VIC:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{
+      townhouse:{GW:120,REC:120,ORG:0,GLS:0},
+      apt_1br:  {GW:80, REC:80, ORG:0,GLS:0},
+      apt_2br:  {GW:100,REC:100,ORG:0,GLS:0},
+      apt_3br:  {GW:120,REC:120,ORG:107,GLS:108}
+    },
+    comRates:{
+      // Rates sourced from City of Melbourne Guidelines 2021 / VIC state guides.
+      // IMPORTANT: Only include uses that have an actual published rate.
+      // If a use is omitted here, weeklyL returns 0, the "no rates" note fires,
+      // and the user is told explicitly. Never use rate:0 as a placeholder.
+      boarding_house:      {GW:{rate:60,unitValue:1,unit:"L/Occupant/Week"},REC:{rate:60,unitValue:1,unit:"L/Occupant/Week"}},
+      butcher:             {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      cafe:                {GW:{rate:240,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:60,unitValue:100,unit:"L/Day/100m2"}},
+      cattery:             {GW:{rate:10,unitValue:1,unit:"L/Cat/Week"}},
+      // Childcare: L/Week/100m² for CoM/non-Sydney. CoS overrides unit+rate in its council profile.
+      childcare:           {GW:{rate:350,unitValue:100,unit:"L/Week/100m2"},REC:{rate:350,unitValue:100,unit:"L/Week/100m2"}},
+      convenience_store:   {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:150,unitValue:100,unit:"L/Day/100m2"}},
+      delicatessen:        {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      education_area:      {GW:{rate:5,unitValue:100,unit:"L/Day/100m2"},REC:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      education_students:  {GW:{rate:1.5,unitValue:1,unit:"L/Student/Week"},REC:{rate:1.5,unitValue:1,unit:"L/Student/Week"}},
+      fish_shop:           {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      greengrocer:         {GW:{rate:240,unitValue:100,unit:"L/Day/100m2"},REC:{rate:120,unitValue:100,unit:"L/Day/100m2"}},
+      gym:                 {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      hairdresser:         {GW:{rate:60,unitValue:100,unit:"L/Day/100m2"},REC:{rate:60,unitValue:100,unit:"L/Day/100m2"}},
+      // Hotel: most councils → L/Bed/Day (hotel_beds). CoS → L/Day/100m² (hotel_area).
+      hotel_beds:          {GW:{rate:5,unitValue:1,unit:"L/Bed/Day"},REC:{rate:5,unitValue:1,unit:"L/Bed/Day"}},
+      independent_living:  {GW:{rate:80,unitValue:1,unit:"L/Apartment/Week"},REC:{rate:80,unitValue:1,unit:"L/Apartment/Week"}},
+      licensed_club:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      office:              {GW:{rate:8,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:2,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:528,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:132,unitValue:100,unit:"L/Day/100m2"}},
+      retail_nonfood:      {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      retirement_village:  {GW:{rate:60,unitValue:1,unit:"L/Apartment/Week"},REC:{rate:60,unitValue:1,unit:"L/Apartment/Week"}},
+      serviced_apartments: {GW:{rate:35,unitValue:1,unit:"L/Apartment/Week"},REC:{rate:35,unitValue:1,unit:"L/Apartment/Week"}},
+      show_room:           {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      student_accommodation:{GW:{rate:40,unitValue:1,unit:"L/Occupant/Week"},REC:{rate:40,unitValue:1,unit:"L/Occupant/Week"}},
+      supermarket:         {GW:{rate:528,unitValue:100,unit:"L/Day/100m2"},REC:{rate:240,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:132,unitValue:100,unit:"L/Day/100m2"}},
+      takeaway:            {GW:{rate:120,unitValue:100,unit:"L/Day/100m2"},REC:{rate:150,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      warehouse:           {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  NSW:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{},
+    comRates:{
+      bar_club_function:   {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:35,unitValue:100,unit:"L/Day/100m2"}},
+      butcher:             {GW:{rate:185,unitValue:100,unit:"L/Day/100m2"},REC:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      cafe:                {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"},REC:{rate:120,unitValue:100,unit:"L/Day/100m2"}},
+      delicatessen:        {GW:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      fish_shop:           {GW:{rate:250,unitValue:100,unit:"L/Day/100m2"},REC:{rate:85,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_large:{GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:65,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_small:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      greengrocer:         {GW:{rate:310,unitValue:100,unit:"L/Day/100m2"},REC:{rate:410,unitValue:100,unit:"L/Day/100m2"}},
+      hairdresser:         {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:40,unitValue:100,unit:"L/Day/100m2"}},
+      hotel_beds:          {GW:{rate:10,unitValue:1,unit:"L/Bed/Day"},REC:{rate:5,unitValue:1,unit:"L/Bed/Day"}},
+      licensed_club:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      office:              {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:15,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:400,unitValue:100,unit:"L/Day/100m2"},REC:{rate:280,unitValue:100,unit:"L/Day/100m2"}},
+      show_room:           {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:         {GW:{rate:240,unitValue:100,unit:"L/Day/100m2"},REC:{rate:300,unitValue:100,unit:"L/Day/100m2"}},
+      takeaway:            {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      warehouse:           {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  QLD:{
+    streams:["GW","REC"],
+    resRates:{},
+    comRates:{
+      bar_club_function:   {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      butcher:             {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      cafe:                {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"}},
+      childcare:           {GW:{rate:250,unitValue:100,unit:"L/Week/100m2"},REC:{rate:120,unitValue:100,unit:"L/Week/100m2"}},
+      delicatessen:        {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      factories:           {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_large:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_small:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      greengrocer:         {GW:{rate:240,unitValue:100,unit:"L/Day/100m2"},REC:{rate:120,unitValue:100,unit:"L/Day/100m2"}},
+      licensed_club:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      office:              {GW:{rate:30,unitValue:100,unit:"L/Day/100m2"},REC:{rate:40,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"}},
+      show_room:           {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:         {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:240,unitValue:100,unit:"L/Day/100m2"}},
+      takeaway:            {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"}},
+      warehouse:           {GW:{rate:60,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  SA:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{},
+    comRates:{
+      backpackers:         {GW:{rate:30,unitValue:1,unit:"L/Bed/Week"},REC:{rate:20,unitValue:1,unit:"L/Bed/Week"}},
+      bar_club_function:   {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      butcher:             {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:70,unitValue:100,unit:"L/Day/100m2"}},
+      cafe:                {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:400,unitValue:100,unit:"L/Day/100m2"}},
+      delicatessen:        {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      fish_shop:           {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:70,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_large:{GW:{rate:60,unitValue:100,unit:"L/Day/100m2"},REC:{rate:60,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_small:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      greengrocer:         {GW:{rate:150,unitValue:100,unit:"L/Day/100m2"},REC:{rate:120,unitValue:100,unit:"L/Day/100m2"}},
+      hairdresser:         {GW:{rate:35,unitValue:100,unit:"L/Day/100m2"},REC:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      licensed_club:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      office:              {GW:{rate:30,unitValue:100,unit:"L/Day/100m2"},REC:{rate:30,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:400,unitValue:100,unit:"L/Day/100m2"}},
+      show_room:           {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:         {GW:{rate:180,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:180,unitValue:100,unit:"L/Day/100m2"}},
+      takeaway:            {GW:{rate:30,unitValue:100,unit:"L/Day/100m2"},REC:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  WA:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{},
+    comRates:{
+      bar_club_function:   {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      cafe:                {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"}},
+      function_room:       {GW:{rate:200,unitValue:100,unit:"L/Day/100m2"},REC:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_large:{REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_small:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      hairdresser:         {GW:{rate:60,unitValue:100,unit:"L/Day/100m2"}},
+      licensed_club:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      office:              {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:667,unitValue:100,unit:"L/Day/100m2"},REC:{rate:133,unitValue:100,unit:"L/Day/100m2"}},
+      show_room:           {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:         {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:240,unitValue:100,unit:"L/Day/100m2"}},
+      takeaway:            {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  TAS:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{},
+    comRates:{
+      boarding_house:      {REC:{rate:16,unitValue:1,unit:"L/Occupant/Week"}},
+      cafe:                {GW:{rate:200,unitValue:100,unit:"L/Day/100m2"},REC:{rate:201,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:203,unitValue:100,unit:"L/Day/100m2"}},
+      hotel_beds:          {GW:{rate:10,unitValue:1,unit:"L/Bed/Day"}},
+      office:              {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:         {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:240,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  ACT:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{},
+    comRates:{
+      backpackers:         {GW:{rate:40,unitValue:1,unit:"L/Bed/Week"},REC:{rate:20,unitValue:1,unit:"L/Bed/Week"}},
+      banks:               {GW:{rate:5,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      bar_club_function:   {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      boarding_house:      {GW:{rate:60,unitValue:1,unit:"L/Occupant/Week"},REC:{rate:20,unitValue:1,unit:"L/Occupant/Week"}},
+      butcher:             {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      cafe:                {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:135,unitValue:100,unit:"L/Day/100m2"}},
+      delicatessen:        {GW:{rate:80,unitValue:100,unit:"L/Day/100m2"},REC:{rate:40,unitValue:100,unit:"L/Day/100m2"}},
+      education_area:      {GW:{rate:5,unitValue:100,unit:"L/Day/100m2"},REC:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      education_students:  {GW:{rate:1.5,unitValue:1,unit:"L/Student/Week"},REC:{rate:1.5,unitValue:1,unit:"L/Student/Week"}},
+      fish_shop:           {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_large:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_small:{GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      greengrocer:         {GW:{rate:240,unitValue:100,unit:"L/Day/100m2"},REC:{rate:120,unitValue:100,unit:"L/Day/100m2"}},
+      hairdresser:         {GW:{rate:60,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      hotel_beds:          {GW:{rate:5,unitValue:1,unit:"L/Bed/Day"},REC:{rate:1,unitValue:1,unit:"L/Bed/Day"}},
+      licensed_club:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"}},
+      office:              {GW:{rate:20,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:          {GW:{rate:660,unitValue:100,unit:"L/Day/100m2"},REC:{rate:135,unitValue:100,unit:"L/Day/100m2"}},
+      show_room:           {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:         {GW:{rate:240,unitValue:100,unit:"L/Day/100m2"},REC:{rate:240,unitValue:100,unit:"L/Day/100m2"}},
+      takeaway:            {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      warehouse:           {GW:{rate:60,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  },
+  NT:{
+    streams:["GW","REC","ORG","GLS"],
+    resRates:{},
+    comRates:{
+      boarding_house:      {GW:{rate:16,unitValue:1,unit:"L/Occupant/Week"},REC:{rate:16,unitValue:1,unit:"L/Occupant/Week"}},
+      cafe:                {GW:{rate:200,unitValue:100,unit:"L/Day/100m2"},REC:{rate:201,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:203,unitValue:100,unit:"L/Day/100m2"}},
+      convenience_store:   {GW:{rate:300,unitValue:100,unit:"L/Day/100m2"},REC:{rate:150,unitValue:100,unit:"L/Day/100m2"}},
+      education_area:      {GW:{rate:5,unitValue:100,unit:"L/Day/100m2"},REC:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      education_students:  {GW:{rate:1.5,unitValue:1,unit:"L/Student/Week"},REC:{rate:1.5,unitValue:1,unit:"L/Student/Week"}},
+      hotel_beds:          {GW:{rate:10,unitValue:1,unit:"L/Bed/Day"}},
+      office:              {GW:{rate:10,unitValue:100,unit:"L/Day/100m2"},REC:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+    }
+  }
+};
+
+// ── COUNCIL PROFILES ──────────────────────────────────────────────────────────
+// Deep-merged on top of the matching state profile.
+// Only override what differs from the state profile — the rest inherits.
+// For uses where a council uses a DIFFERENT UNIT to the state (e.g. CoS childcare
+// is L/Day/100m² while everyone else uses L/Week/100m²), override BOTH rate AND unit.
+const COUNCIL_PROFILES={
+  "VIC|whittlesea":{
+    resRates:{apt_3br:{GW:125}},
+    comRates:{cafe:{GW:{rate:210,unitValue:100,unit:"L/Day/100m2"}}}
+  },
+  // ── City of Sydney ───────────────────────────────────────────────────────
+  // Rates from CoS Guidelines for Waste Management in New Developments 2018.
+  "NSW|city_of_sydney":{
+    comRates:{
+      // Sydney-specific area-based uses (different unit to non-Sydney equivalents)
+      backpackers_sydney:      {GW:{rate:30,unitValue:100,unit:"L/Day/100m2"},REC:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      boarding_house_sydney:   {GW:{rate:30,unitValue:100,unit:"L/Day/100m2"},REC:{rate:30,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      bar_club_function:       {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"},REC:{rate:150,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:40,unitValue:100,unit:"L/Day/100m2"}},
+      // Childcare: CoS uses L/Day/100m². All other councils use L/Week/100m².
+      childcare:               {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:15,unitValue:100,unit:"L/Day/100m2"}},
+      convenience_store:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:250,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_large:    {GW:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      general_retail_small:    {GW:{rate:25,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"}},
+      // Hotel: CoS uses L/Day/100m² (hotel_area). All other councils use L/Bed/Day (hotel_beds).
+      hotel_area:              {GW:{rate:20,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:15,unitValue:100,unit:"L/Day/100m2"}},
+      licensed_club:           {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"},REC:{rate:150,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:40,unitValue:100,unit:"L/Day/100m2"}},
+      office:                  {GW:{rate:15,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      restaurant:              {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"},REC:{rate:500,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:100,unitValue:100,unit:"L/Day/100m2"}},
+      retail_nonfood:          {GW:{rate:25,unitValue:100,unit:"L/Day/100m2"},REC:{rate:200,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      // Serviced Apartments: CoS uses L/Day/100m². Other councils use L/Apartment/Week.
+      serviced_apartments_sydney:{GW:{rate:20,unitValue:100,unit:"L/Day/100m2"},REC:{rate:25,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:15,unitValue:100,unit:"L/Day/100m2"}},
+      supermarket:             {GW:{rate:75,unitValue:100,unit:"L/Day/100m2"},REC:{rate:450,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:25,unitValue:100,unit:"L/Day/100m2"}},
+      // Sydney-only uses — return 0 unless CoS is selected
+      bulky_goods:             {GW:{rate:40,unitValue:100,unit:"L/Day/100m2"},REC:{rate:300,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:10,unitValue:100,unit:"L/Day/100m2"}},
+      community_library:       {GW:{rate:20,unitValue:100,unit:"L/Day/100m2"},REC:{rate:50,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:5,unitValue:100,unit:"L/Day/100m2"}},
+      convention_centre:       {GW:{rate:50,unitValue:100,unit:"L/Day/100m2"},REC:{rate:225,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:20,unitValue:100,unit:"L/Day/100m2"}},
+      entertainment_venue:     {GW:{rate:100,unitValue:100,unit:"L/Day/100m2"},REC:{rate:125,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:30,unitValue:100,unit:"L/Day/100m2"}},
+      specialised_grocery:     {GW:{rate:150,unitValue:100,unit:"L/Day/100m2"},REC:{rate:300,unitValue:100,unit:"L/Day/100m2"},ORG:{rate:50,unitValue:100,unit:"L/Day/100m2"}}
+    }
+  },
+  // ── Randwick City Council ────────────────────────────────────────────────
+  "NSW|randwick":{
+    comRates:{
+      restaurant:{GW:{rate:667,unitValue:100,unit:"L/Day/100m2"},REC:{rate:133,unitValue:100,unit:"L/Day/100m2"}}
+    }
+  },
+  // ── City of Adelaide ─────────────────────────────────────────────────────
+  // Matches SA state rates — inherits without override.
+  // ── City of Brisbane / Gold Coast ────────────────────────────────────────
+  // Match QLD state rates — inherit without override.
+  // ── City of Melbourne / Darebin / Greater Geelong ────────────────────────
+  // Match VIC state rates — inherit without override.
+  // ── City of Perth ────────────────────────────────────────────────────────
+  // Matches WA state rates — inherits without override.
+};
+
+const COUNCILS_BY_STATE={
+  VIC:[{value:"whittlesea",label:"City of Whittlesea"},{value:"city_of_melbourne",label:"City of Melbourne"},{value:"city_of_darebin",label:"City of Darebin"},{value:"city_of_greater_geelong",label:"City of Greater Geelong"}],
+  NSW:[{value:"city_of_sydney",label:"City of Sydney"},{value:"randwick",label:"Randwick City Council"}],
+  QLD:[{value:"city_of_brisbane",label:"City of Brisbane"},{value:"city_of_gold_coast",label:"City of Gold Coast"}],
+  SA:[{value:"city_of_adelaide",label:"City of Adelaide"}],
+  WA:[{value:"city_of_perth",label:"City of Perth"}],
+  TAS:[],
+  ACT:[],
+  NT:[]
+};
+
+function calcBins(wL,bs,cw){const cap=bs*cw;return cap<=0?0:Math.max(0,Math.ceil(wL/cap));}
+function deepMerge(b,o){if(!isObj(b))return o;const out={...b};if(!isObj(o))return out;for(const k of Object.keys(o)){if(Array.isArray(o[k]))out[k]=o[k].slice();else if(isObj(out[k])&&isObj(o[k]))out[k]=deepMerge(out[k],o[k]);else out[k]=o[k];}return out;}
+function weeklyL(value,days,ro){
+  const rate=Number(ro.rate||0),uv=Number(ro.unitValue||1),u=String(ro.unit||"").toLowerCase();
+  if(!rate||!uv)return 0;
+  const v=Number(value||0),d=Math.max(0,Number(days||0));
+  if(u.includes("l/day/100")&&u.includes("m"))  return v*rate*d/uv;  // L/Day/100m²
+  if(u.includes("l/bed/day"))                    return v*rate*d/uv;  // L/Bed/Day
+  if(u.includes("l/bed/week"))                   return v*rate/uv;    // L/Bed/Week
+  if(u.includes("l/apartment/week"))             return v*rate/uv;    // L/Apartment/Week
+  if(u.includes("l/student/week"))               return v*rate/uv;    // L/Student/Week
+  if(u.includes("l/occupant/week"))              return v*rate/uv;    // L/Occupant/Week
+  if(u.includes("l/cat/week"))                   return v*rate/uv;    // L/Cat/Week
+  if(u.includes("l/week"))                       return v*rate/uv;    // L/Week, L/Week/100m²
+  return v*rate/uv;                                                    // fallback
+}
+
+// Per-stream bin size + collection frequency, chosen in the results.
+// bins = ceil(weekly L ÷ (bin size × collections per week)); fortnightly = 0.5.
+const BIN_SIZES=[80,120,240,660,1100];
+const SMALL_BIN_STREAMS={ORG:240,GLS:240};   // FOGO and glass: 240L max
+const FREQS=[[0.5,'Fortnightly'],[1,'Weekly'],[2,'Twice weekly'],[3,'Three times weekly']];
+const BIN_SET={GW:{size:240,freq:1},REC:{size:240,freq:0.5},ORG:{size:240,freq:0.5},GLS:{size:240,freq:0.5}};
+function binsFor(L,size,freq){const cap=size*freq;if(!(L>0)||!(cap>0))return 0;return Math.ceil(+(L/cap).toFixed(6));}
+function sizesFor(s){const max=SMALL_BIN_STREAMS[s]||Infinity;return BIN_SIZES.filter(v=>v<=max);}
+const STREAM_META={GW:{label:"General Waste",short:"Gen",color:"#b91c1c",bg:"rgba(185,28,28,.08)"},REC:{label:"Recycling",short:"Rec",color:"#f5b400",bg:"rgba(245,180,0,.10)"},ORG:{label:"Organics",short:"Org",color:"#22c55e",bg:"rgba(34,197,94,.10)"},GLS:{label:"Glass",short:"Glass",color:"#8b5cf6",bg:"rgba(139,92,246,.10)"},CARD:{label:"Paper & Cardboard",short:"Card",color:"#2563eb",bg:"rgba(37,99,235,.10)"},SOFT:{label:"Soft Plastics",short:"Soft",color:"#06b6d4",bg:"rgba(6,182,212,.10)"}};
+function isObj(x){return x&&typeof x==="object"&&!Array.isArray(x);}
+
+const RATES_URL="https://pub-889b5ab565ad46769be89dc35692374e.r2.dev/waste_rates.json";
+const FORMSPREE="https://formspree.io/f/mjgpynzl";
+const WP_URL="https://wasteplanner.au/";
+let REMOTE=null,LAST=null;
+const $=id=>document.getElementById(id);
+const DWELL=[{k:'apt_1br',id:'m1',lbl:'1-bed'},{k:'apt_2br',id:'m2',lbl:'2-bed'},{k:'apt_3br',id:'m3',lbl:'3-bed+'},{k:'townhouse',id:'mt',lbl:'Townhouse'}];
+const STATES=Object.keys(PROFILES);
+function emit(d){d.type='wp-calc';window.dispatchEvent(new CustomEvent('wp-calc',{detail:d}));if(window.dataLayer)window.dataLayer.push(Object.assign({event:'wp_calc_'+d.event},d));}
+function profileFor(st,co){const sp=(REMOTE?.PROFILES?.[st])||PROFILES[st];if(!sp)return null;if(!co)return sp;const ov=(REMOTE?.COUNCIL_PROFILES?.[`${st}|${co}`])||COUNCIL_PROFILES[`${st}|${co}`];return ov?ownComList(deepMerge(sp,ov),ov):sp;}
+// A council that publishes its OWN commercial list (comList "own" in
+// waste_rates.json): a use it rates takes the council's figures only; a use
+// it does not rate falls back to the state default, and the picker and the
+// notes say so (comFallback). Without the flag a council's rows are
+// overrides on the state list. Same rule as WastePlanner's calculator.
+function ownComList(p,ov){if(ov&&ov.comList==='own'&&isObj(ov.comRates)&&Object.keys(ov.comRates).length){const st=p.comRates||{},c=deepMerge({},ov.comRates);Object.keys(st).forEach(k=>{if(!c[k])c[k]=st[k];});p.comRates=c;}return p;}
+// The uses on the STATE default although a council is chosen — the council
+// publishes no figure for them. An empty set when no council is chosen.
+function comFallback(st,co){
+  if(!co)return new Set();
+  const ov=(REMOTE?.COUNCIL_PROFILES?.[`${st}|${co}`])||COUNCIL_PROFILES[`${st}|${co}`];
+  const oc=(ov&&ov.comRates)||{},p=profileFor(st,co),cr=(p&&p.comRates)||{};
+  const has=(o,k)=>o[k]&&Object.keys(o[k]).length;
+  return new Set(Object.keys(cr).filter(k=>has(cr,k)&&!has(oc,k)));
+}
+// Uses waste_rates.json describes (USES) that COMM lacks — typed in or
+// extracted in WastePlanner — join COMM, so the use list follows the
+// published file with no edit here. Built-in entries are never replaced.
+function applyRemoteUses(R){
+  const U=R&&R.USES;if(!isObj(U))return;
+  Object.keys(U).forEach(k=>{
+    const u=U[k];if(!isObj(u)||!u.label||COMM[k])return;
+    const d=Math.round(Number(u.defaultDays));
+    COMM[k]={label:String(u.label),metric:String(u.metric||'Qty'),defaultDays:d>=1&&d<=7?d:7,remote:true};
+  });
+}
+// Garbage and recycling always; organics and glass only when the rates in
+// use (the council's, or the state's it falls back to) carry a figure for
+// them above zero — residential or commercial.
+function rateStreams(p){
+  const has=s=>Object.values((p&&p.resRates)||{}).some(u=>isObj(u)&&Number(u[s])>0)||
+    Object.values((p&&p.comRates)||{}).some(u=>isObj(u)&&isObj(u[s])&&Number(u[s].rate)>0);
+  return ['GW','REC'].concat(['ORG','GLS'].filter(has));
+}
+// Which rates a council choice actually uses: its own, or the state's.
+function councilOverride(st,co){return co?((REMOTE?.COUNCIL_PROFILES?.[`${st}|${co}`])||COUNCIL_PROFILES[`${st}|${co}`]||null):null;}
+function rateScope(st,co){
+  const ov=councilOverride(st,co),any=o=>isObj(o)&&Object.values(o).some(u=>isObj(u)&&Object.keys(u).length);
+  return{council:!!co,res:any(ov&&ov.resRates),com:any(ov&&ov.comRates)};
+}
+function councilLabel(st,co){const c=councilsFor(st).find(x=>x.value===co);return c?c.label:co;}
+// A council that sizes residential bins from its OWN stepped table
+// (resMethod in waste_rates.json — Northern Beaches' Appendix A) has no
+// generation rate to multiply, so this calculator does not estimate its
+// dwellings: it says so and points to the table. Commercial is unaffected.
+function resTableOf(st,co){const ov=councilOverride(st,co),m=ov&&ov.resMethod;return isObj(m)&&m.type==='table'?m:null;}
+function resTableNote(st,co){
+  const m=resTableOf(st,co);if(!m)return'';
+  const name=councilLabel(st,co),src=m.source?` (${escH(m.source)})`:'';
+  const band=m.max?`${m.min}–${m.max} dwellings`:`${m.min} or more dwellings`;
+  return`${escH(name)} sets residential bins by dwelling count in its own table${src}, not by a generation rate, so residential bins are not estimated here. The table covers ${band}`+
+    (m.max?`; for larger developments, talk to ${escH(name)} before lodging.`:'.')+
+    ` For the residential bin numbers and a compliant Waste Management Plan, <a href="https://www.prowaste.au/request-a-fee-proposal">ask Pro Waste Consultants</a>.`;
+}
+function escH(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+// The fallback, said wherever the numbers are shown. `inp` narrows it to the
+// part in use: a council with commercial rates only still falls back for
+// dwellings, and the message says which.
+function scopeNote(st,co,inp){
+  if(!co)return'';
+  const sc=rateScope(st,co),name=councilLabel(st,co);
+  const wantRes=!inp||Object.values(inp.mix).some(v=>v>0),wantCom=!inp||inp.com.length>0;
+  if(resTableOf(st,co)){if(!sc.com&&wantCom&&inp)return`No council-specific commercial rates available for ${name}. Using ${st} commercial rates.`;return'';}
+  if(!sc.res&&!sc.com)return`No council-specific rates available for ${name}. Using ${st} rates.`;
+  if(wantRes&&!sc.res)return`No council-specific residential rates available for ${name}. Using ${st} residential rates.`;
+  if(wantCom&&!sc.com)return`No council-specific commercial rates available for ${name}. Using ${st} commercial rates.`;
+  return'';
+}
+function showScope(){const st=$('state').value,co=$('council').value,rt=resTableNote(st,co),t=scopeNote(st,co,null),el=$('cscope');el.innerHTML=rt||escH(t);el.style.display=(rt||t)?'block':'none';}
+function councilsFor(st){const local=COUNCILS_BY_STATE[st]||[];const rem=REMOTE?.COUNCILS?.[st]||[];const out=local.slice();rem.forEach(c=>{if(!out.some(x=>x.value===c.value))out.push(c);});return out;}
+function fillStates(){$('state').innerHTML=STATES.map(s=>`<option>${s}</option>`).join('');$('state').value='VIC';}
+function fillCouncils(){const st=$('state').value,sel=$('council'),cur=sel.value;const list=councilsFor(st);sel.innerHTML='<option value="">State defaults</option>'+list.map(c=>`<option value="${c.value}">${c.label}</option>`).join('');sel.value=[...sel.options].some(o=>o.value===cur)?cur:'';$('chint').innerHTML=(list.length?`${list.length} ${st} council${list.length>1?'s':''} with published rates. `:`No council-specific rates for ${st} yet — state rates apply. `)+'<a id="creqlink">Don\'t see your council? Tell us</a>';$('creqlink').onclick=()=>{const r=$('creq');r.style.display=r.style.display==='none'?'block':'none';};}
+// Uses the chosen state / council has a rate for.
+function ratedUses(){const p=profileFor($('state').value,$('council').value),cr=(p&&p.comRates)||{};return k=>!!(cr[k]&&Object.keys(cr[k]).length);}
+// The council's own uses first, then the uses on the state default (named
+// as such). A use with no rate in this state or council — another state's
+// use — is not offered, except a row's current choice (`keep`), which stays
+// rather than being swapped. A scope with no rates at all lists every use.
+function comOptions(keep){
+  const st=$('state').value,co=$('council').value,has=ratedUses(),fb=comFallback(st,co);
+  const sel=$('council'),cl=co?(sel.options[sel.selectedIndex]?.text||co):'';
+  const all=Object.entries(COMM).sort((a,b)=>a[1].label.localeCompare(b[1].label));
+  const opt=([k,v])=>`<option value="${k}">${escH(v.label)}</option>`;
+  const grp=(label,list)=>list.length?`<optgroup label="${escH(label)}">${list.map(opt).join('')}</optgroup>`:'';
+  const rated=all.filter(([k])=>has(k)&&!fb.has(k)),fall=all.filter(([k])=>has(k)&&fb.has(k));
+  const kept=all.filter(([k])=>!has(k)&&k===keep);
+  if(!rated.length&&!fall.length)return all.map(opt).join('');
+  return grp(cl?`Rated for ${cl}`:`Rated for ${st}`,rated)+grp(cl?`${st} state defaults — no ${cl} rate`:`${st} state defaults`,fall)+grp('No published rate here',kept);
+}
+// Rebuild every tenancy's use list (new scope or new uses), keeping each
+// row's choice.
+function refreshComOptions(){document.querySelectorAll('#calculator .comrow .cu').forEach(sel=>{const cur=sel.value;sel.innerHTML=comOptions(cur);sel.value=cur;});}
+function addCom(pref){
+  const d=document.createElement('div');d.className='comrow';
+  d.innerHTML=`<select class="cu">${comOptions(pref)}</select><input class="cv" type="number" min="0" placeholder="m²" inputmode="decimal"><input class="cd" type="number" min="1" max="7" value="7" title="Trading days/week"><button type="button" class="x" title="Remove">×</button>`;
+  d.querySelector('.x').onclick=()=>d.remove();
+  const sel=d.querySelector('.cu'),has=ratedUses();sel.value=pref||(has('cafe')?'cafe':(Object.keys(COMM).filter(has).sort((a,b)=>COMM[a].label.localeCompare(COMM[b].label))[0]||'cafe'));if(!sel.value&&sel.options.length)sel.selectedIndex=0;
+  const upd=()=>{const c=COMM[sel.value]||{};d.querySelector('.cv').placeholder=c.metric||'Qty';d.querySelector('.cd').value=c.defaultDays||7;};
+  sel.onchange=upd;upd();$('comrows').appendChild(d);
+}
+function readInputs(){
+  const mix={};DWELL.forEach(d=>mix[d.k]=Math.max(0,parseInt($(d.id).value)||0));
+  const com=[...document.querySelectorAll('#calculator .comrow')].map(r=>({use:r.querySelector('.cu').value,value:Math.max(0,Number(r.querySelector('.cv').value)||0),days:Math.max(1,Math.min(7,Number(r.querySelector('.cd').value)||7))})).filter(c=>c.value>0);
+  return{state:$('state').value,council:$('council').value,mix,com};
+}
+function compute(inp){
+  const p=profileFor(inp.state,inp.council);if(!p)return null;
+  const streams=rateStreams(p);
+  const res=Object.fromEntries(streams.map(s=>[s,0])),com=Object.fromEntries(streams.map(s=>[s,0]));
+  const notes=[],resMissing=[];
+  const resTable=resTableOf(inp.state,inp.council),anyDw=Object.values(inp.mix).some(v=>v>0);
+  if(!resTable)DWELL.forEach(d=>{const q=inp.mix[d.k];if(!q)return;const r=p.resRates?.[d.k];if(!r||!Object.keys(r).length){resMissing.push(d.lbl);return;}streams.forEach(s=>{res[s]+=q*(Number(r[s])||0);});});
+  if(resMissing.length)notes.push(`No published residential rates for ${resMissing.join(', ')} in this state/council yet.`);
+  inp.com.forEach(c=>{const rates=p.comRates?.[c.use]||{};let any=false;streams.forEach(s=>{const o=rates[s];if(!o)return;any=true;com[s]+=weeklyL(c.value,c.days,o);});if(!any)notes.push(`No rates available for ${COMM[c.use]?.label||c.use} here.`);else if(comFallback(inp.state,inp.council).has(c.use)){const sel=$('council'),cl=sel.options[sel.selectedIndex]?.text||'the council';const m=`${COMM[c.use]?.label||c.use}: ${inp.state} state default rate used — ${cl} publishes no rate for this use.`;if(notes.indexOf(m)<0)notes.push(m);}});
+  const rows=streams.map(s=>({s,res:res[s],com:com[s]}));
+  return{rows,notes,scope:scopeNote(inp.state,inp.council,inp),resTable:resTable&&anyDw?resTableNote(inp.state,inp.council):'',hasRes:Object.values(res).some(v=>v>0),hasCom:Object.values(com).some(v=>v>0)};
+}
+// Bin counts from the current per-stream settings. Residential and
+// commercial bins are counted separately — they are usually kept apart.
+function binRows(out){return out.rows.map(r=>{const b=BIN_SET[r.s];return{...r,size:b.size,freq:b.freq,resBins:binsFor(r.res,b.size,b.freq),comBins:binsFor(r.com,b.size,b.freq)};});}
+const fmtL=v=>Math.round(v).toLocaleString('en-AU');
+const freqLabel=f=>(FREQS.find(x=>x[0]===f)||[0,f+'×/wk'])[1];
+function renderTable(out){
+  const both=out.hasRes&&out.hasCom;
+  const rows=binRows(out);
+  let h='';
+  if(!out.hasRes&&!out.hasCom){h=out.resTable?'':'<div class="empty" style="margin:20px auto">Nothing to estimate yet — add dwellings or a tenancy.</div>';}
+  else{
+    h='<div class="shead"><span>Stream</span><span>Bin size</span><span>Collection</span><span>Bins</span></div>';
+    rows.forEach(r=>{const m=STREAM_META[r.s]||{label:r.s,color:'#888'};
+      const L=r.res+r.com;
+      const vol=L>0?`${fmtL(L)} L/week`+(both?` (res ${fmtL(r.res)} · com ${fmtL(r.com)})`:''):'no generation at this rate';
+      const sizeSel=`<select data-s="${r.s}" data-k="size" aria-label="${m.label} bin size">${sizesFor(r.s).map(v=>`<option value="${v}"${v===r.size?' selected':''}>${v}L</option>`).join('')}</select>`;
+      const freqSel=`<select data-s="${r.s}" data-k="freq" aria-label="${m.label} collection frequency">${FREQS.map(([v,l])=>`<option value="${v}"${v===r.freq?' selected':''}>${l}</option>`).join('')}</select>`;
+      const n=(c)=>c?`<strong>${c} × ${r.size}L</strong>`:'—';
+      const bins=L>0?(both?`${n(r.resBins)}<small>residential</small>${n(r.comBins)}<small>commercial</small>`:n(r.resBins||r.comBins)):'—';
+      h+=`<div class="srow"><div class="sname"><span class="dot" style="background:${m.color}"></span>${m.label}<span class="vol">${vol}</span></div>${sizeSel}${freqSel}<div class="bins">${bins}</div></div>`;});
+  }
+  $('tbl').innerHTML=h;
+  $('tbl').querySelectorAll('select[data-s]').forEach(sel=>sel.onchange=()=>{const b=BIN_SET[sel.dataset.s];b[sel.dataset.k]=Number(sel.value);renderTable(out);});
+  return rows;
+}
+function render(out,inp){
+  $('res').style.display='block';$('res').parentElement.classList.add('on');
+  const rows=renderTable(out);
+  const payload=btoa(unescape(encodeURIComponent(JSON.stringify(inp)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const wpHref=`${WP_URL}?utm_source=landing&utm_medium=calculator&calc=${payload}`;
+  $('notes').innerHTML=(out.resTable?`<div class="info">${out.resTable}</div>`:'')+(out.scope?`<div class="info">${out.scope}</div>`:'')
+    +out.notes.map(n=>`<div class="warn">${n}</div>`).join('')
+    +`<p class="wpcta">Need bin room sizing, layouts or a full WMP? <a id="wpcta" href="${wpHref}">Try WastePlanner free</a></p>`;
+  $('cont').href=wpHref;
+  return rows;
+}
+$('go').onclick=()=>{const inp=readInputs();const out=compute(inp);if(!out)return;LAST={inp,out};const rows=render(out,inp);
+  emit({event:'calculated',state:inp.state,council:inp.council,bins:rows.reduce((a,r)=>a+r.resBins+r.comBins,0)});};
+$('addcom').onclick=()=>addCom();
+$('csend').onclick=async()=>{const c=$('cname').value.trim(),e=$('cemail').value.trim(),m=$('cmsg');if(!c||!e.includes('@')){m.style.color='var(--danger)';m.textContent='Council name and a valid email, please.';return;}m.style.color='var(--ink-3)';m.textContent='Sending…';try{const r=await fetch(FORMSPREE,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({type:'council_request',source:(window.WP_EMBED?'prowaste_embed':'landing_page'),council_requested:c,state:$('state').value,email:e,date:new Date().toLocaleString('en-AU')})});if(!r.ok)throw 0;m.style.color='var(--teal-ink)';m.textContent='Thanks — we\'ll let you know when it\'s added.';emit({event:'council_request',council:c,email:e});}catch(x){m.style.color='var(--danger)';m.textContent='Could not send — email info@prowaste.au.';}};
+// Presets from URL: ?state=NSW&council=inner_west lets ads and council pages land pre-filled
+function applyPresets(){const q=new URLSearchParams(location.search);const st=(q.get('state')||'').toUpperCase(),co=q.get('council')||'';if(st&&STATES.includes(st)){$('state').value=st;fillCouncils();}if(co){const sel=$('council');if([...sel.options].some(o=>o.value===co))sel.value=co;}}
+$('state').onchange=()=>{fillCouncils();refreshComOptions();showScope();};
+$('council').onchange=()=>{refreshComOptions();showScope();};
+$('send').onclick=async()=>{
+  const email=$('em').value.trim(),name=$('nm').value.trim(),firm=$('fm').value.trim(),msg=$('msg');
+  if(!email.includes('@')){msg.style.color='var(--danger)';msg.textContent='Enter a valid email.';return;}
+  if(!LAST){msg.style.color='var(--danger)';msg.textContent='Run the calculator first.';return;}
+  const {inp,out}=LAST;
+  const rooms=binRows(out).filter(r=>r.resBins||r.comBins).map(r=>`${r.s} (${r.size}L, ${freqLabel(r.freq).toLowerCase()}): ${r.resBins?r.resBins+'×'+r.size+'L res':''}${r.resBins&&r.comBins?' + ':''}${r.comBins?r.comBins+'×'+r.size+'L com':''}`).join('; ');
+  const body={type:'calc_email_results',source:(window.WP_EMBED?'prowaste_embed':'landing_page'),name:name||'(not provided)',phone:'(not provided)',project:firm||'(not provided)',email,state:inp.state,council:inp.council||'(state defaults)',res:`1B${inp.mix.apt_1br} 2B${inp.mix.apt_2br} 3B${inp.mix.apt_3br} TH${inp.mix.townhouse}`,com:inp.com.map(c=>`${c.use} ${c.value}×${c.days}d`).join(', ')||'none',rooms,date:new Date().toLocaleString('en-AU')};
+  msg.style.color='var(--ink-3)';msg.textContent='Sending…';
+  try{const r=await fetch(FORMSPREE,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw 0;msg.style.color='var(--teal-ink)';msg.textContent='Sent. Check your inbox.';emit({event:'lead',email});}
+  catch(e){msg.style.color='var(--danger)';msg.textContent='Could not send — email info@prowaste.au instead.';}
+};
+(async()=>{fillStates();fillCouncils();applyPresets();try{const r=await fetch(RATES_URL,{cache:'no-store'});if(r.ok){REMOTE=await r.json();applyRemoteUses(REMOTE);fillCouncils();applyPresets();refreshComOptions();}}catch(e){}showScope();})();
+})();
+</script>
+<script>
+// ── Embed mode behaviour ──
+(function(){
+  if(!window.WP_EMBED) return;
+  var q=new URLSearchParams(location.search);
+  var src=q.get('utm_source')||'prowaste', med=q.get('utm_medium')||'embed', camp=q.get('utm_campaign')||'';
+  // "Save this and lay out the bin room": new tab, keep the prowaste tracking
+  var cont=document.getElementById('cont');
+  if(cont){
+    cont.target='_blank'; cont.rel='noopener';
+    cont.addEventListener('click',function(){
+      try{var u=new URL(cont.href);u.searchParams.set('utm_source',src);u.searchParams.set('utm_medium',med);if(camp)u.searchParams.set('utm_campaign',camp);cont.href=u.toString();}catch(e){}
+      if(window.dataLayer)window.dataLayer.push({event:'calc_cta_wasteplanner',embed:true});
+    });
+  }
+  // Fee proposal links: open in the main window, not inside the frame
+  document.querySelectorAll('#calculator a[href*="request-a-fee-proposal"]').forEach(function(a){
+    a.target='_top';
+    a.addEventListener('click',function(){if(window.dataLayer)window.dataLayer.push({event:'calc_cta_fee_proposal',embed:true});});
+  });
+  if(window.dataLayer)window.dataLayer.push({event:'calc_embed_loaded',embed:true});
+  // Tell the parent page how tall the calculator is, so there's no scrollbar
+  var calc=document.getElementById('calculator'), last=0;
+  function send(){
+    if(!calc)return;
+    var h=Math.ceil(calc.getBoundingClientRect().bottom+window.scrollY)+2;
+    if(h!==last){last=h;try{window.parent.postMessage({type:'wp-calc-height',height:h},'*');}catch(e){}}
+  }
+  if('ResizeObserver' in window){new ResizeObserver(send).observe(calc);}
+  window.addEventListener('load',send); window.addEventListener('resize',send);
+  setTimeout(send,300); setTimeout(send,1500);
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"7758c919addd455187536a3cd2824096","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>

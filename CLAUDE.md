@@ -276,6 +276,15 @@ prowaste.au embed), the in-app calculator and the WMP generator.
   and the admin's `RDB_COM_UNITS` mirrors `COM_UNITS` — pinned by tests. `L/Week/100m2` is
   allowed (the built-ins use it). A `com_uses` code that differs from the
   calculator's key gets a `USE_ALIASES` pair, never a rename.
+- **The landing page's source is `landing/index.html.txt`** (2026-11-30).
+  `.txt` on purpose: this repo IS the wasteplanner.au site, so an `.html`
+  copy would be served live at `/landing/` with the Google Ads tag on it.
+  The deployed copy is Cloudflare's (Workers static assets
+  `wasteplanner-landing`, uploaded by hand as `index.html`) — edit the repo
+  copy, then upload it renamed. `tests/landing-page.test.js` holds it to
+  the calculator's rules: `ownComList` byte for byte, the state-fallback
+  picker (`comFallback`, `comOptions`), the public file only (never
+  `waste_rates.app.json`), every script parses.
 - **Offline backup**: `node scripts/landing-rates-backup.mjs --page <landing
   index.html> [--rates file | --url …]` writes `landing-build/index.html`
   for a manual Cloudflare upload. It merges the way the page does at run
@@ -597,6 +606,7 @@ labels illegible at 1:500 and cartoonish on detail plans.
 | `tests/workspace-sync.test.js` | The Personal / organisation workspace follows the account; what follows a project to another device (WMP draft, schedule, title block, cover / site figure), newer-copy-wins, local-only upload and deleted-elsewhere drop, flush on leave |
 | `tests/state-guidelines.test.js` | State-level guideline documents: the `state:<ST>` key, the council-first fallback, state rates into state rows only, every council reader refusing a state document, the fallback stated in the checker / WMP / layout |
 | `tests/guideline-docs.test.js` | Several documents per council or state: per-document versions, primary row + serving rule (checker mirror pinned), state fallback per development type, checklists never read for rates, rates tagged and only a document's own removed, the WMP's documents and §1.5 lines, the migration |
+| `tests/landing-page.test.js` | The go.wasteplanner.au page (`landing/index.html.txt`): parses, public rates file only, `ownComList` pinned to the calculator, state-fallback picker and note, backup-script readers |
 | `tests/syntax.test.js` | Parses every `<script>` block; convention checks |
 
 **Extract test subjects from `index.html`; never duplicate them.** `tests/extract.js`
