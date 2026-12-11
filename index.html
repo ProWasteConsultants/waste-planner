@@ -35945,6 +35945,11 @@ function wvsEnsureModal() {
   #wvs-generate:disabled{opacity:.45;cursor:not-allowed;}
   .wvs-ok{background:none;border:1px solid #4FC3C3;color:#4FC3C3;border-radius:5px;cursor:pointer;font-size:11px;padding:1px 6px;}
   #wvs-com-ed td{padding:2px;}
+  /* the commercial list gets the pane's full width, on its own line */
+  .wvs-f.list{grid-template-columns:1fr auto;}
+  .wvs-f.list>div:nth-child(2){grid-column:1 / -1;grid-row:2;}
+  #wvs-com-ed{border-collapse:collapse;}
+  #wvs-com-ed th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#9BB0B0;text-align:left;padding:2px;}
   `;
   document.head.appendChild(css);
   const el = document.createElement('div');
@@ -36023,10 +36028,10 @@ function wvsRender() {
     } else if (f.type === 'list') {
       const rows = WVS.comDraft || (Array.isArray(v) ? v : []);
       const useOpts = ctx.uses.map(u => [u.code, u.label]);
-      ctl = `<table id="wvs-com-ed" style="width:100%;">${rows.map((r, i) => `<tr data-r="${i}">
-        <td style="width:46%;"><select data-k="use"><option value=""></option>${useOpts.map(([c, l]) => `<option value="${esc(c)}"${c === r.use ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+      ctl = `<table id="wvs-com-ed" style="width:100%;"><tr><th>Use</th><th>m² / number</th><th>Days a week</th><th>Label on the WMP</th></tr>${rows.map((r, i) => `<tr data-r="${i}">
+        <td style="width:38%;"><select data-k="use"><option value=""></option>${useOpts.map(([c, l]) => `<option value="${esc(c)}"${c === r.use ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
         <td><input data-k="value" type="number" min="0" placeholder="m² / no." value="${esc(r.value)}"></td>
-        <td style="width:60px;"><input data-k="days" type="number" min="0" max="7" placeholder="days" value="${r.days ? esc(r.days) : ''}"></td>
+        <td style="width:14%;"><input data-k="days" type="number" min="0" max="7" placeholder="usual" value="${r.days ? esc(r.days) : ''}"></td>
         <td><input data-k="label" placeholder="label" value="${esc(r.label || '')}"></td></tr>`).join('')}</table>
         <button class="wvs-tbc" onclick="wvsComAdd()">+ row</button> <button class="wvs-tbc" onclick="WVS.comDraft=null;wvsComSave()">save rows</button>`;
     } else {
@@ -36034,7 +36039,7 @@ function wvsRender() {
     }
     const tbc = req && !(fs && fs.s === 'tbc') ? `<button class="wvs-tbc" onclick="wvsSetField('${f.key}', null, 'tbc')" title="Not known yet — marked TBC, never guessed">TBC</button>` : '';
     const ok = confirmKeys.has(f.key) ? `<button class="wvs-ok" onclick="wvsConfirmField('${f.key}')" title="The value is right — confirm it">✓</button>` : '';
-    return `<div class="wvs-f${f.key === cur ? ' cur' : ''}" id="wvs-f-${f.key}">
+    return `<div class="wvs-f${f.type === 'list' ? ' list' : ''}${f.key === cur ? ' cur' : ''}" id="wvs-f-${f.key}">
       <label title="${esc(f.help || f.prompt || '')}">${esc(f.label)}${req ? '' : ' <span style="font-weight:400;color:#7f9494;">(optional)</span>'}</label>
       <div>${ctl}${errs[f.key] ? `<div class="wvs-note bad">${esc(errs[f.key])}</div>` : ''}</div>
       <div style="display:flex;gap:4px;align-items:center;"><span class="wvs-chip ${confirmKeys.has(f.key) ? 'warn' : chip.c}">${esc(chip.t)}</span>${ok}${tbc}</div>
