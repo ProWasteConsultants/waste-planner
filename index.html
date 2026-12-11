@@ -966,6 +966,7 @@ body.wp-anon .ws-top-chip{display:none;}
           </select>
           <button id="btn-delete-project" class="btn" onclick="deleteProject()" style="color:#C62828;border-color:#FFCDD2;">Delete</button>
           <button id="btn-request-wmp" class="btn btn-primary" onclick="openWmpGenerator()" style="background:var(--green);color:var(--dark);border-color:var(--green);font-weight:700;">📄 Generate WMP</button>
+          <button id="btn-wmp-setup" class="btn" onclick="wvsOpen()" style="display:none;border-color:var(--green);color:var(--green);" title="PWC staff: a guided interview that collects the WMP's inputs, then opens the generator with them filled in">🎙 Set up WMP</button>
           <button id="btn-request-review" class="btn btn-primary" onclick="requestProWasteReview()" style="background:var(--teal);color:#fff;border-color:var(--teal);">📋 Request Review</button>
           <button id="btn-submit-council" class="btn" onclick="openCouncilSubmit()" style="border-color:#1565C0;color:#7EB3F5;">🏛 Submit to Council</button>
         </div>
@@ -18641,6 +18642,9 @@ function updateProfileUI() {
     wmpBtn.textContent = staff ? '\u{1F4C4} Generate WMP' : '\u{1F4C4} Get your WMP prepared by Pro Waste';
     wmpBtn.title = staff ? 'Open the WMP generator' : 'A Pro Waste consultant prepares your WMP, advises on the design, or answers an RFI \u2014 from this project\u2019s data';
   }
+  // the setup assistant: the server's staff rule (profiles.is_staff), see wvsIsStaff
+  const setupBtn = document.getElementById('btn-wmp-setup');
+  if (setupBtn) setupBtn.style.display = (typeof wvsIsStaff === 'function' && wvsIsStaff()) ? '' : 'none';
   const queueNav = document.getElementById('nav-wmp-queue');
   if (queueNav) {
     const staff = (typeof wmpgIsStaff === 'function') && wmpgIsStaff();
@@ -35578,6 +35582,474 @@ function wmpgFlash(msg, bad) {
   if (!el) return;
   el.textContent = msg || '';
   el.style.color = bad ? '#EFB080' : 'var(--muted,#9BB0B0)';
+}
+
+// ── WMP SETUP ASSISTANT (2026-12-11) ───────────────────────────────────────
+// A guided interview that collects a WMP's inputs, then hands off to this
+// generator. PWC staff only: the server checks profiles.is_staff on every
+// call (voice-agent edge function + RLS); the button is cosmetics on top.
+// Text first (brief Phase 2): typing drives every turn; voice (Transcribe /
+// Polly) is Phase 3 and will send the same text.
+//
+// The checklist and the completeness rule live on the server
+// (supabase/functions/voice-agent/setup.mjs, shared with the tests). This
+// side does three things, all through existing writers:
+//   wvsPrefillFromProject (pure)  project → field values, sent as 'prefilled'
+//   wvsApplyPlan (pure)           field values → summary / project patches
+//   wvsWmpPatch (pure)            field values → the generator draft
+// A field marked TBC is simply absent from the values, so nothing is
+// written for it and the generator keeps its own placeholder.
+const WVS = { session: null, schema: null, state: null, busy: false, projectId: null };
+
+function wvsIsStaff() {
+  // the server's rule (profiles.is_staff, or the confirmed admin address) —
+  // not wmpgIsStaff's email-domain shortcut, which the server would refuse
+  try {
+    if (typeof currentProfile !== 'undefined' && currentProfile?.is_staff === true) return true;
+    return typeof currentUser !== 'undefined' && currentUser?.email === ADMIN_EMAIL;
+  } catch (e) { return false; }
+}
+
+// Pure: what the project already says, as setup field values. Only facts
+// actually recorded are sent — a default (a chute that is off because nobody
+// turned it on) is not a fact, so it is not prefilled.
+function wvsPrefillFromProject(p, s, wmp) {
+  const out = {};
+  p = p || {}; s = s || {};
+  const put = (k, v) => { if (v !== undefined && v !== null && v !== '') out[k] = v; };
+  const job = String(p.projId || '').trim();
+  if (job && job !== 'xxxPW') out.job_no = job;
+  put('address', s.address || p.address);
+  put('state', s.state || p.state);
+  put('council', s.council || p.council);
+  put('da_ref', s.daRef);
+  const lv = parseInt(p.levels, 10);
+  if (isFinite(lv) && lv > 0) out.levels = lv;
+  const dw = ['apt_1br', 'apt_2br', 'apt_3br', 'townhouses'];
+  const known = dw.filter(k => s[k] !== undefined && s[k] !== null && s[k] !== '');
+  const total = dw.reduce((a, k) => a + (parseInt(s[k], 10) || 0), 0);
+  if (total > 0) { out.has_residential = true; dw.forEach(k => { out[k] = parseInt(s[k], 10) || 0; }); }
+  if (Array.isArray(s.com) && s.com.length) { out.has_commercial = true; out.com = s.com.map(c => ({ ...c })); }
+  else if (total > 0 && known.length === dw.length && Array.isArray(s.com)) out.has_commercial = false;
+  const rooms = Array.isArray(s.bin_rooms) ? s.bin_rooms : [];
+  const res = rooms.find(r => r && r.kind !== 'com'), com = rooms.find(r => r && r.kind === 'com');
+  if (res && res.method && res.method.r) out.res_method = res.method.r;
+  if (com && com.method && com.method.c) out.com_method = com.method.c;
+  if (res && res.chute && res.chute.on) { out.chute = true; if (res.chute.type) out.chute_type = res.chute.type; }
+  const allowOn = id => rooms.some(r => r && r.allow && r.allow[id] && r.allow[id].on);
+  if (allowOn('HARD')) out.allow_hard = true;
+  if (allowOn('EWASTE')) out.allow_ewaste = true;
+  if (allowOn('TEXTILE')) out.allow_textile = true;
+  const d = wmp || null;
+  if (d) {
+    put('client', d.client);
+    const r0 = (d.rooms || [])[0];
+    if (r0) {
+      put('room_location', r0.location);
+      put('collection_point', r0.collection && r0.collection.point);
+      put('collection_street', r0.collection && r0.collection.street);
+      if (r0.collection && r0.collection.rampGrade !== undefined && r0.collection.rampGrade !== '' && isFinite(+r0.collection.rampGrade)) out.ramp_grade = +r0.collection.rampGrade;
+    }
+    put('travel_path', d.tokens && d.tokens.travel_path);
+    const prov = kind => { const r = (d.rooms || []).find(x => (x.kind || 'res') === kind); const v = r && r.collection && r.collection.provider; return v === 'council' ? 'council' : (v === 'private contractor' ? 'private' : null); };
+    if (out.has_residential) put('res_provider', prov('res'));
+    if (out.has_commercial) put('com_provider', prov('com'));
+    const ct = (d.contractors || []).find(c => c && /collect/i.test(c.type || ''));
+    if (ct) put('contractor', ct.company);
+  }
+  return out;
+}
+
+// Pure: the setup's values as patches through the writers the app already
+// has. summary goes to writeProjectSummary; project fields onto the record;
+// bin_rooms in the calculator's own shape (restoreRooms normalises it).
+// An existing calculator room keeps everything the setup did not ask about —
+// its allocation, overrides, receivers — only method, chute and allowances
+// are set on it.
+function wvsApplyPlan(values, p) {
+  const v = values || {};
+  const s = (p && (p.summary || p.ai_extract)) || {};
+  const summary = {};
+  ['address', 'state', 'council'].forEach(k => { if (v[k] !== undefined) summary[k] = v[k]; });
+  if (v.da_ref !== undefined) summary.daRef = v.da_ref;
+  const hasRes = v.has_residential === true, hasCom = v.has_commercial === true;
+  if (v.has_residential === false) ['apt_1br', 'apt_2br', 'apt_3br', 'townhouses'].forEach(k => summary[k] = 0);
+  else if (hasRes) ['apt_1br', 'apt_2br', 'apt_3br', 'townhouses'].forEach(k => { if (v[k] !== undefined) summary[k] = v[k]; });
+  if (v.has_commercial === false) summary.com = [];
+  else if (hasCom && Array.isArray(v.com)) summary.com = v.com.map(c => ({ ...c }));
+
+  const setRoom = (r) => {
+    const out = JSON.parse(JSON.stringify(r));
+    const kind = out.kind === 'com' ? 'com' : 'res';
+    out.method = { r: null, c: null, ...(out.method || {}) };
+    if (kind === 'res' && hasRes && v.res_method) out.method.r = v.res_method;
+    if (kind === 'com' && hasCom && v.com_method) out.method.c = v.com_method;
+    return out;
+  };
+  let rooms = Array.isArray(s.bin_rooms) && s.bin_rooms.length ? s.bin_rooms.map(setRoom) : null;
+  if (!rooms) {
+    rooms = [];
+    if (hasRes) rooms.push({ id: 'R1', name: 'Bin Room 1', kind: 'res', component: 'Development',
+      alloc: { apt_1br: +v.apt_1br || 0, apt_2br: +v.apt_2br || 0, apt_3br: +v.apt_3br || 0, townhouse: +v.townhouses || 0 },
+      com: [], method: { r: v.res_method || null, c: null } });
+    if (hasCom && Array.isArray(v.com) && v.com.length) rooms.push({ id: 'R' + (rooms.length + 1), name: 'Commercial Room 1', kind: 'com', component: 'Development',
+      alloc: { apt_1br: 0, apt_2br: 0, apt_3br: 0, townhouse: 0 },
+      com: v.com.map(c => ({ use: c.use, value: c.value, days: c.days || 0 })), method: { r: null, c: v.com_method || null } });
+  }
+  // chute: the first residential room; allowances: the first room
+  const res0 = rooms.find(r => r.kind !== 'com');
+  if (res0 && (v.chute === true || v.chute === false)) {
+    res0.chute = { ...(res0.chute || {}), on: v.chute === true };
+    if (v.chute === true && v.chute_type) res0.chute.type = v.chute_type;
+  }
+  if (rooms[0]) {
+    const al = rooms[0].allow = { ...(rooms[0].allow || {}) };
+    [['allow_hard', 'HARD'], ['allow_ewaste', 'EWASTE'], ['allow_textile', 'TEXTILE']].forEach(([k, id]) => {
+      if (v[k] === true || v[k] === false) al[id] = { m2: null, ...(al[id] || {}), on: v[k] };
+    });
+  }
+  if (rooms.length) summary.bin_rooms = rooms;
+
+  const project = {};
+  if (v.job_no !== undefined) project.projId = String(v.job_no);
+  if (v.levels !== undefined) project.levels = v.levels;
+  if (v.client !== undefined) project.client = v.client;
+  return { summary, project };
+}
+
+// Pure: a copy of the generator draft with the setup's answers in it. The
+// collection facts go on every room of the matching kind (the setup asks
+// them once); the bin room location on the first room only.
+function wvsWmpPatch(d, values) {
+  const v = values || {};
+  const out = JSON.parse(JSON.stringify(d || {}));
+  if (v.job_no !== undefined) out.projId = String(v.job_no);
+  if (v.client !== undefined) out.client = v.client;
+  if (v.da_ref !== undefined) out.daRef = v.da_ref;
+  if (v.address !== undefined) out.address = v.address;
+  const rooms = out.rooms || [];
+  rooms.forEach((r, i) => {
+    r.collection = r.collection || {};
+    const kind = (r.kind || 'res') === 'com' ? 'com' : 'res';
+    const prov = kind === 'com' ? v.com_provider : v.res_provider;
+    if (prov) r.collection.provider = prov === 'private' ? 'private contractor' : 'council';
+    if (v.collection_point !== undefined) r.collection.point = v.collection_point;
+    if (v.collection_street !== undefined) r.collection.street = v.collection_street;
+    if (v.ramp_grade !== undefined) r.collection.rampGrade = v.ramp_grade;
+    if (i === 0 && v.room_location !== undefined) r.location = v.room_location;
+  });
+  if (v.travel_path !== undefined) out.tokens = { ...(out.tokens || {}), travel_path: v.travel_path };
+  if (v.contractor) {
+    const list = Array.isArray(out.contractors) ? out.contractors.slice() : [];
+    const at = list.findIndex(c => c && /collect/i.test(c.type || ''));
+    const row = { type: 'Waste collection', company: v.contractor, web: '', phone: '' };
+    if (at >= 0) list[at] = { ...list[at], company: v.contractor }; else list.unshift(row);
+    out.contractors = list;
+  }
+  return out;
+}
+
+// Pure: the words on a field's status chip.
+function wvsStatusChip(st, required) {
+  if (!st) return required ? { t: 'missing', c: 'bad' } : { t: 'optional', c: '' };
+  if (st.s === 'prefilled') return { t: 'needs confirming', c: 'warn' };
+  if (st.s === 'answered' && st.needsConfirm) return { t: 'read back', c: 'warn' };
+  if (st.s === 'confirmed') return { t: 'confirmed', c: '' };
+  if (st.s === 'answered') return { t: st.manual ? 'typed' : 'answered', c: '' };
+  if (st.s === 'tbc') return { t: 'TBC', c: 'warn' };
+  if (st.s === 'skipped') return { t: 'skipped', c: '' };
+  return { t: st.s, c: '' };
+}
+
+async function wvsCall(body) {
+  if (typeof sb === 'undefined' || !sb) throw new Error('Not connected.');
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Sign in first.');
+  const resp = await fetch(AI_PROXY_BASE + '/voice-agent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+    body: JSON.stringify(body),
+  });
+  let j; try { j = await resp.json(); } catch { throw new Error(`Setup assistant returned ${resp.status}.`); }
+  if (!resp.ok && !(resp.status === 409 && j && j.session)) throw new Error(j?.error || `Setup assistant error ${resp.status}`);
+  return j;
+}
+
+function wvsTake(j) {
+  if (j.session) WVS.session = j.session;
+  if (j.schema) WVS.schema = j.schema;
+  if (j.setup_state) WVS.state = j.setup_state;
+  wvsRender();
+  if (j.blocked) wvsSay(j.blocked, true);
+  if (j.errors && j.errors.length) wvsSay(j.errors.map(e => e.error).join(' '), true);
+}
+
+function wvsContext() {
+  const councils = {};
+  try { Object.keys(COUNCILS_BY_STATE_P).forEach(st => councils[st] = getCouncilsForState(st).map(c => ({ value: c.value, label: c.label }))); } catch (e) {}
+  const U = wpComUseList();
+  const uses = Object.keys(U).map(code => ({ code, label: U[code].label, metric: U[code].metric || '' }));
+  return { councils, uses };
+}
+
+async function wvsOpen() {
+  if (!wvsIsStaff()) { alert('The WMP setup assistant is for Pro Waste staff.'); return; }
+  const p = getProjects().find(x => x.id === currentProjectId);
+  if (!p) { alert('Open a project first.'); return; }
+  WVS.projectId = p.id; WVS.session = null; WVS.state = null;
+  wvsEnsureModal();
+  document.getElementById('wvs-overlay').style.display = 'flex';
+  document.getElementById('wvs-log').innerHTML = '';
+  wvsSay('Starting the setup…');
+  wvsBusy(true);
+  try {
+    const j = await wvsCall({ action: 'start', project_id: p.id,
+      prefill: wvsPrefillFromProject(p, getProjectSummary(p), p.wmp), context: wvsContext() });
+    document.getElementById('wvs-log').innerHTML = '';
+    wvsTake(j);
+    if (typeof logEvent === 'function') logEvent('wmp_setup_start', { project_id: p.id });
+  } catch (e) { wvsSay('⚠ ' + e.message, true); }
+  wvsBusy(false);
+  document.getElementById('wvs-input')?.focus();
+}
+
+async function wvsClose() {
+  const el = document.getElementById('wvs-overlay');
+  if (el) el.style.display = 'none';
+  const s = WVS.session;
+  if (s && s.status === 'active') { try { await wvsCall({ action: 'pause', session_id: s.id }); } catch (e) {} }
+}
+
+async function wvsSend() {
+  const box = document.getElementById('wvs-input');
+  const text = (box?.value || '').trim();
+  if (!text || WVS.busy || !WVS.session) return;
+  box.value = '';
+  wvsBusy(true);
+  try { wvsTake(await wvsCall({ action: 'turn', session_id: WVS.session.id, text })); }
+  catch (e) { wvsSay('⚠ ' + e.message, true); }
+  wvsBusy(false);
+  box?.focus();
+}
+
+// A typed edit in the setup pane: saved at once; the assistant reads it on
+// its next turn (the server notes it in the transcript as [form]).
+async function wvsSetField(key, value, status) {
+  if (!WVS.session) return;
+  try {
+    wvsTake(await wvsCall({ action: 'set', session_id: WVS.session.id,
+      writes: [{ field: key, value, status: status || 'answered' }] }));
+  } catch (e) { wvsSay('⚠ ' + e.message, true); }
+}
+// Confirming a prefilled or read-back value from the pane, the same act as
+// saying "yes" to it.
+async function wvsConfirmField(key) {
+  if (!WVS.session) return;
+  try { wvsTake(await wvsCall({ action: 'confirm', session_id: WVS.session.id, fields: [key] })); }
+  catch (e) { wvsSay('⚠ ' + e.message, true); }
+}
+function wvsComSave() {
+  const rows = [...document.querySelectorAll('#wvs-com-ed tr[data-r]')].map(tr => ({
+    use: tr.querySelector('[data-k=use]').value, value: Number(tr.querySelector('[data-k=value]').value),
+    days: Number(tr.querySelector('[data-k=days]').value) || 0, label: tr.querySelector('[data-k=label]').value.trim(),
+  })).filter(r => r.use && r.value > 0);
+  wvsSetField('com', rows);
+}
+function wvsComAdd() {
+  const v = (WVS.session && WVS.session.values) || {};
+  const list = Array.isArray(v.com) ? v.com.slice() : [];
+  WVS.comDraft = list.concat([{ use: '', value: '', days: 0, label: '' }]);
+  wvsRender();
+}
+
+async function wvsGenerate() {
+  const s = WVS.session;
+  if (!s || !(WVS.state && WVS.state.isComplete)) return;
+  wvsBusy(true);
+  let j;
+  try { j = await wvsCall({ action: 'handoff', session_id: s.id }); }
+  catch (e) { wvsSay('⚠ ' + e.message, true); wvsBusy(false); return; }
+  wvsBusy(false);
+  if (j.error) { wvsTake(j); wvsSay('⚠ ' + j.error, true); return; }
+  WVS.session = j.session;
+  const values = j.session.values || {};
+  // 1. the project: summary, Job No., levels — through the existing writers
+  const projects = getProjects();
+  const p = projects.find(x => x.id === WVS.projectId);
+  if (!p) { wvsSay('⚠ The project is no longer open.', true); return; }
+  const plan = wvsApplyPlan(values, p);
+  Object.assign(p, plan.project);
+  saveProjects(projects);
+  writeProjectSummary(p.id, plan.summary);
+  try { if (typeof dsSyncToDB === 'function') dsSyncToDB(p.id); } catch (e) {}
+  try { const fresh = getProjects().find(x => x.id === p.id); if (fresh && typeof saveProjectToDB === 'function' && currentUser) saveProjectToDB(fresh); } catch (e) {}
+  try { if (typeof WS !== 'undefined' && WS.projectId === p.id && typeof wsPushSummaryToCalc === 'function') wsPushSummaryToCalc(); } catch (e) {}
+  if (typeof logEvent === 'function') logEvent('wmp_setup_handoff', { project_id: p.id });
+  // 2. the generator, opened the normal way, then the draft takes the answers
+  document.getElementById('wvs-overlay').style.display = 'none';
+  const resumed = !!(p.wmp && p.wmp.rooms && p.wmp.rooms.length);
+  await openWmpGenerator();
+  if (!WMPG.data) return;
+  WMPG.data = wvsWmpPatch(WMPG.data, values);
+  wmpgRenderForm(); wmpgRefreshPreview(); wmpgPersistWrite();
+  const tbc = Object.entries(j.session.field_status || {}).filter(([, st]) => st && st.s === 'tbc').length;
+  wmpgFlash('Setup applied' + (tbc ? ` — ${tbc} item${tbc > 1 ? 's' : ''} TBC` : '') +
+    (resumed ? '. This project already had a draft: press “↻ Re-pull from calculator” to bring the new mix and bins in.' : '.'), resumed || tbc > 0);
+}
+
+function wvsBusy(b) {
+  WVS.busy = b;
+  const btn = document.getElementById('wvs-send'); if (btn) btn.disabled = b;
+  const st = document.getElementById('wvs-mic-state'); if (st) st.textContent = b ? 'thinking…' : 'ready';
+}
+function wvsSay(text, bad) {
+  const log = document.getElementById('wvs-log');
+  if (!log) return;
+  const d = document.createElement('div');
+  d.className = 'wvs-note' + (bad ? ' bad' : '');
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function wvsEnsureModal() {
+  if (document.getElementById('wvs-overlay')) return;
+  const css = document.createElement('style');
+  css.textContent = `
+  #wvs-overlay{color-scheme:dark;position:fixed;inset:0;background:#131A1A;z-index:905;display:none;flex-direction:column;color:#E7EFEF;}
+  #wvs-overlay .wvs-head{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #2A3838;}
+  #wvs-overlay .wvs-body{flex:1;display:flex;min-height:0;}
+  #wvs-overlay .wvs-chat{width:44%;min-width:340px;display:flex;flex-direction:column;border-right:1px solid #2A3838;}
+  #wvs-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.45;}
+  .wvs-msg{max-width:85%;padding:9px 12px;border-radius:10px;white-space:pre-wrap;}
+  .wvs-msg.user{align-self:flex-end;background:#24403c;}
+  .wvs-msg.assistant{align-self:flex-start;background:#1B2626;border:1px solid #2A3838;}
+  .wvs-msg.form{align-self:flex-end;background:none;border:1px dashed #3a4a4a;color:#9BB0B0;font-size:13px;}
+  .wvs-note{font-size:13px;color:#9BB0B0;}
+  .wvs-note.bad{color:#EFB080;}
+  .wvs-in{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #2A3838;align-items:center;}
+  .wvs-in input{flex:1;background:#0D1313;border:1px solid #3E5050;border-radius:6px;padding:10px 12px;font-size:15.5px;color:#F2F7F7;font-family:inherit;}
+  .wvs-pane{flex:1;overflow-y:auto;padding:14px 20px 60px;}
+  .wvs-prog{height:8px;border-radius:4px;background:#1B2626;overflow:hidden;margin:4px 0 12px;}
+  .wvs-prog>div{height:100%;background:#4FC3C3;}
+  .wvs-sec{margin-bottom:10px;border:1px solid #2A3838;border-radius:10px;background:#182121;padding:8px 12px;}
+  .wvs-sec h4{margin:4px 0 6px;font-size:12.5px;letter-spacing:.6px;text-transform:uppercase;color:#4FC3C3;display:flex;justify-content:space-between;}
+  .wvs-f{display:grid;grid-template-columns:minmax(140px,34%) 1fr auto;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;}
+  .wvs-f.cur{background:rgba(79,195,195,.12);outline:1px solid #4FC3C3;}
+  .wvs-f label{font-size:13.5px;font-weight:700;color:#C3D3D3;}
+  .wvs-f input,.wvs-f select{width:100%;background:#0D1313;border:1px solid #3E5050;border-radius:6px;padding:7px 9px;font-size:14.5px;color:#F2F7F7;font-family:inherit;box-sizing:border-box;}
+  .wvs-chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:rgba(79,195,195,.16);color:#6FD6D6;white-space:nowrap;}
+  .wvs-chip.bad{background:rgba(198,40,40,.18);color:#EF8080;}
+  .wvs-chip.warn{background:rgba(239,176,128,.15);color:#EFB080;}
+  .wvs-tbc{background:none;border:0;color:#9BB0B0;cursor:pointer;font-size:11px;text-decoration:underline;}
+  #wvs-generate:disabled{opacity:.45;cursor:not-allowed;}
+  .wvs-ok{background:none;border:1px solid #4FC3C3;color:#4FC3C3;border-radius:5px;cursor:pointer;font-size:11px;padding:1px 6px;}
+  #wvs-com-ed td{padding:2px;}
+  `;
+  document.head.appendChild(css);
+  const el = document.createElement('div');
+  el.id = 'wvs-overlay';
+  el.innerHTML = `
+    <div class="wvs-head">
+      <div style="font-size:16px;font-weight:800;white-space:nowrap;">🎙 WMP setup assistant</div>
+      <span id="wvs-mic-state" class="wvs-chip">ready</span>
+      <span style="font-size:12px;color:#9BB0B0;flex:1;">Type your answers. Voice input comes next. Say "go back", "skip that" or "I don't know yet" at any time.</span>
+      <button class="btn" id="wvs-generate" onclick="wvsGenerate()" disabled title="Available once every required input is answered, confirmed or marked TBC">Generate draft WMP</button>
+      <button class="btn" onclick="wvsClose()" title="Pause — reopening resumes where you left off">✕</button>
+    </div>
+    <div class="wvs-body">
+      <div class="wvs-chat">
+        <div id="wvs-log"></div>
+        <div class="wvs-in">
+          <input id="wvs-input" placeholder="Type an answer…" onkeydown="if(event.key==='Enter'){event.preventDefault();wvsSend();}">
+          <button class="btn btn-primary" id="wvs-send" onclick="wvsSend()">Send</button>
+        </div>
+      </div>
+      <div class="wvs-pane" id="wvs-pane"></div>
+    </div>`;
+  document.body.appendChild(el);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && document.getElementById('wvs-overlay')?.style.display === 'flex') wvsClose();
+  });
+}
+
+function wvsRender() {
+  const s = WVS.session, st = WVS.state, sc = WVS.schema;
+  if (!s || !sc) return;
+  // conversation
+  const log = document.getElementById('wvs-log');
+  if (log) {
+    log.innerHTML = (s.transcript || []).filter(t => t.kind !== 'start' && t.kind !== 'resume').map(t => {
+      const cls = t.kind === 'form' ? 'form' : t.role;
+      const txt = t.kind === 'form' ? String(t.text).replace(/^\[form\]\s*/, 'Typed in the form — ') : t.text;
+      return `<div class="wvs-msg ${cls}">${wpEscHtml(txt)}</div>`;
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+  }
+  const gen = document.getElementById('wvs-generate');
+  if (gen) {
+    const ok = !!(st && st.isComplete);
+    gen.disabled = !ok;
+    gen.className = ok ? 'btn btn-primary' : 'btn';
+    gen.style.cssText = ok ? 'background:var(--green,#4BED12);color:var(--dark,#0F1414);border-color:var(--green,#4BED12);font-weight:800;' : '';
+  }
+  // setup pane
+  const pane = document.getElementById('wvs-pane');
+  if (!pane) return;
+  const applies = new Set((st && st.applies) || []);
+  const cur = st && st.next_field && st.next_field.key;
+  const confirmKeys = new Set((st && st.to_confirm) || []);
+  const errs = Object.fromEntries(((st && st.errors) || []).map(e => [e.field, e.error]));
+  const prog = st ? st.progress : { done: 0, required: 0, sections: {} };
+  const pct = prog.required ? Math.round(100 * prog.done / prog.required) : 0;
+  const ctx = wvsContext();
+  const esc = wpEscHtml;
+  const fieldHtml = f => {
+    const v = (s.values || {})[f.key];
+    const fs = (s.field_status || {})[f.key];
+    const req = !!f.required;
+    const chip = wvsStatusChip(fs, req);
+    const val = v === undefined || v === null ? '' : v;
+    let ctl;
+    if (f.type === 'boolean') {
+      ctl = `<select onchange="wvsSetField('${f.key}', this.value)"><option value=""></option><option value="yes"${v === true ? ' selected' : ''}>Yes</option><option value="no"${v === false ? ' selected' : ''}>No</option></select>`;
+    } else if (f.type === 'enum') {
+      let opts = f.options || [];
+      if (f.optionsFrom === 'councils') opts = (ctx.councils[(s.values || {}).state] || []).map(c => ({ value: c.label, label: c.label }));
+      const known = opts.some(o => o.value === v);
+      ctl = opts.length
+        ? `<select onchange="wvsSetField('${f.key}', this.value)"><option value=""></option>${opts.map(o => `<option value="${esc(o.value)}"${o.value === v ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}${v && !known ? `<option selected value="${esc(v)}">${esc(v)}</option>` : ''}</select>`
+        : `<input value="${esc(val)}" onchange="wvsSetField('${f.key}', this.value)">`;
+    } else if (f.type === 'list') {
+      const rows = WVS.comDraft || (Array.isArray(v) ? v : []);
+      const useOpts = ctx.uses.map(u => [u.code, u.label]);
+      ctl = `<table id="wvs-com-ed" style="width:100%;">${rows.map((r, i) => `<tr data-r="${i}">
+        <td style="width:46%;"><select data-k="use"><option value=""></option>${useOpts.map(([c, l]) => `<option value="${esc(c)}"${c === r.use ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+        <td><input data-k="value" type="number" min="0" placeholder="m² / no." value="${esc(r.value)}"></td>
+        <td style="width:60px;"><input data-k="days" type="number" min="0" max="7" placeholder="days" value="${r.days ? esc(r.days) : ''}"></td>
+        <td><input data-k="label" placeholder="label" value="${esc(r.label || '')}"></td></tr>`).join('')}</table>
+        <button class="wvs-tbc" onclick="wvsComAdd()">+ row</button> <button class="wvs-tbc" onclick="WVS.comDraft=null;wvsComSave()">save rows</button>`;
+    } else {
+      ctl = `<input${f.type === 'number' ? ' type="number"' : ''} value="${esc(val)}" onchange="wvsSetField('${f.key}', this.value)">`;
+    }
+    const tbc = req && !(fs && fs.s === 'tbc') ? `<button class="wvs-tbc" onclick="wvsSetField('${f.key}', null, 'tbc')" title="Not known yet — marked TBC, never guessed">TBC</button>` : '';
+    const ok = confirmKeys.has(f.key) ? `<button class="wvs-ok" onclick="wvsConfirmField('${f.key}')" title="The value is right — confirm it">✓</button>` : '';
+    return `<div class="wvs-f${f.key === cur ? ' cur' : ''}" id="wvs-f-${f.key}">
+      <label title="${esc(f.help || f.prompt || '')}">${esc(f.label)}${req ? '' : ' <span style="font-weight:400;color:#7f9494;">(optional)</span>'}</label>
+      <div>${ctl}${errs[f.key] ? `<div class="wvs-note bad">${esc(errs[f.key])}</div>` : ''}</div>
+      <div style="display:flex;gap:4px;align-items:center;"><span class="wvs-chip ${confirmKeys.has(f.key) ? 'warn' : chip.c}">${esc(chip.t)}</span>${ok}${tbc}</div>
+    </div>`;
+  };
+  pane.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:13px;color:#C3D3D3;"><b>Required inputs</b><span>${prog.done} of ${prog.required}</span></div>
+    <div class="wvs-prog"><div style="width:${pct}%;"></div></div>` +
+    sc.sections.map(sec => {
+      const fields = sc.fields.filter(f => f.section === sec.id && applies.has(f.key));
+      if (!fields.length) return '';
+      const ps = (prog.sections || {})[sec.id];
+      return `<div class="wvs-sec"><h4><span>${esc(sec.label)}</span><span style="color:#9BB0B0;">${ps && ps.required ? ps.done + '/' + ps.required : ''}</span></h4>${fields.map(fieldHtml).join('')}</div>`;
+    }).join('');
+  const curEl = cur && document.getElementById('wvs-f-' + cur);
+  if (curEl) curEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // Re-pull bins and allocation from the latest calculator run without losing

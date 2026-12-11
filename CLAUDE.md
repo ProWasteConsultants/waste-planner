@@ -17,6 +17,7 @@ check this list before widening who can use the app.
 | 10 | **Coming-soon launch gate.** `WP_COMING_SOON = true` in `index.html` closes the app to everyone but the PWC team (`profiles.is_staff`, the admin address, or a *confirmed* `@prowaste.au` address — `wpLaunchGateAllows`, pure) **and design-team members** (2026-10-19: an account on any `project_members` row, with a confirmed email — `wpLaunchGateTeamCheck` accepts pending invites first, then `showApp` re-runs the pure rule with `teamMember`). The auth screen shows "Coming soon"; a discreet *Team sign-in* link reveals sign-in only; sign-up and the `?check=wmp` anonymous entry are off; `showApp` signs any other account straight back out. The markup ships gated (`wp-cs` on `#auth-screen`), so it fails closed. The card's **Register interest** form writes to `public.waitlist` (`wpWaitlistClean` pure, `wpWaitlistSubmit`; `sql/2026-10-16-waitlist.sql`): anyone inserts, only `is_staff` reads, one row per email (a repeat reads as "already on the list"), a hidden spam-trap field writes nothing. A Database Webhook on `waitlist` INSERT → `crm-events` relays it as `waitlist_join`. **Client-side only, by decision (2026-10-16):** Supabase Auth still accepts sign-ups and anonymous sign-ins via the API — such an account still cannot get into the app through this page, and RLS guards the data. | **Launch.** | Launch day: set `WP_COMING_SOON = false`. If the hard lock is wanted before then, turn off *Allow new users to sign up* and *Allow anonymous sign-ins* in Supabase Auth. Tested by `tests/launch-gate.test.js`. |
 | 11 | **Access tiers: run the migration + wire the leftovers.** `sql/2026-10-18-access-tiers.sql` (then `sql/2026-10-19-design-team-org-projects.sql`) must run before engagement, team invites and the manual subscriber grant work (until then the staff controls report it). `WP_FEE_PROPOSAL_URL` is `null`, so "Get a fee proposal" opens the in-app Engage modal rather than the prowaste.au form. Invite emails need the `project-invite` edge function **deployed** (Verify JWT on), and the Supabase *Invite user* email template edited to name the project (`{{ .Data.project_title }}`, `{{ .Data.inviter_name }}` — sample in the function's header). They go through Supabase Auth's own mailer, so the project's SMTP settings govern delivery. Invitees get past the coming-soon screen (gate 10's design-team rule). Open decisions left at their defaults: price unchanged; engaged access lasts until staff clear it; on-screen previews are not exports. | **Launch** of the tiers to outside users. | Without the SQL every staff action errors; without the email the invitee never hears about the project. |
 | 12 | **Terms / Privacy v2.0: lawyer review outstanding.** The interim text (Version 2.0, 20 October 2026) is in `legal/terms.md` / `legal/privacy.md` and published. **Acceptance turned on 2026-10-20 by Lachy's decision, ahead of the lawyer's review** (a lawyer's change means a new version, a new notice and everyone accepts again): `publishedAt` is `2026-10-20` (invitations and seats asked at once). The notice email went to **5 accounts on 2026-10-20, effective 2026-11-20**, and `reacceptFrom` is `2026-11-20` — existing accounts are asked from that day. Still to do: set the Terms URL in Stripe › Settings › Business › Public details. The deployed `ai-extract` and `org-seats` functions are not in the repo, so "no prompt / response / document logging" is unverified for them (`ai-user` is in the repo and logs nothing). | **A changed version**, until it has its own notice 30 days ahead. | An existing user asked to re-accept before the notice period ends is the breach the 30 days exist to avoid. |
+| 13 | **WMP setup assistant: deploy + Bedrock.** Phases 1–2 are built (text only). To go live: run `sql/2026-12-11-wmp-voice-setup.sql`, then `supabase functions deploy voice-agent` (Verify JWT on). It reuses the `ANTHROPIC_API_KEY` secret; `WMP_VOICE_MODEL_ID` optionally overrides the model. **It runs on Anthropic's own API for now (Lachy, 2026-12-11: "set up Claude first")**, so turns are processed outside Australia, like every other AI call in the app. Still to do: Bedrock (`llm.mjs` only), voice (Phase 3), an AWS Budgets alert, scheduling `wp_voice_purge()`. | **Data residency claims** for the assistant; **voice**. | The brief's "data stays in Australia" only holds once `WMP_VOICE_PROVIDER=bedrock` is built and set — `llm.mjs` refuses `bedrock` rather than silently using the Anthropic API. |
 | 9 | **ai-user anonymous allowance.** The `?check=wmp` entry hands the checker an `is_anonymous` session token; the ai-user edge function (not in this repo) must grant such tokens exactly ONE lifetime `compliance` run and refuse every other tool tag. Also: "Allow anonymous sign-ins" must be ON in Supabase Auth (off = graceful signup-first fallback, but the offer stops being "no account needed"). | **Pointing the planner landing page at real traffic.** | Until verified, an anonymous check either fails server-side or draws from an unintended allowance bucket. Client + DB fences are done (`sql/2026-09-12-anon-compliance-entry.sql`); this is the last leg. |
 
 **Closed:** Cross-device plan freshness (gate 4). Every stored plan carries a
@@ -607,6 +608,7 @@ labels illegible at 1:500 and cartoonish on detail plans.
 | `tests/state-guidelines.test.js` | State-level guideline documents: the `state:<ST>` key, the council-first fallback, state rates into state rows only, every council reader refusing a state document, the fallback stated in the checker / WMP / layout |
 | `tests/guideline-docs.test.js` | Several documents per council or state: per-document versions, primary row + serving rule (checker mirror pinned), state fallback per development type, checklists never read for rates, rates tagged and only a document's own removed, the WMP's documents and §1.5 lines, the migration |
 | `tests/landing-page.test.js` | The go.wasteplanner.au page (`landing/index.html.txt`): parses, public rates file only, `ownComList` pinned to the calculator, state-fallback picker and note, backup-script readers |
+| `tests/wmp-voice-setup.test.js` | WMP setup assistant: schema + completeness engine (branching, read-back, TBC, finish), enum/name/serving-pick pins to the app, the agent turn with a scripted model, the model adapter, the browser's prefill / apply / draft mappers, the server-side staff gate |
 | `tests/syntax.test.js` | Parses every `<script>` block; convention checks |
 
 **Extract test subjects from `index.html`; never duplicate them.** `tests/extract.js`
@@ -1224,6 +1226,54 @@ bin calculator is **unchanged**. Rules, tested in
   still on the `xxxPW` placeholder (on resume and re-pull); a typed Project
   ID stays. It also prefills the swept path tool's `proj-jobno`
   (`wsSweptPrefillJobNo`), never over a number typed there.
+
+## WMP setup assistant (2026-12-11, Phases 1–2: text)
+
+PWC staff can be talked through a WMP's inputs one question at a time, then
+hand off to the generator with them filled in (the voice brief; voice itself
+is Phase 3). Tested in `tests/wmp-voice-setup.test.js`.
+
+- **The checklist is code, not prompt.** `supabase/functions/voice-agent/setup.mjs`
+  (pure; the function and the tests import the same file) holds the versioned
+  schema `WSU_FIELDS` (plain data, sent to the browser) and `getSetupState`:
+  next field, missing, the confirm batch, errors, `applies`, progress,
+  `isComplete`. Claude asks; it never decides completeness. `finish_setup`
+  and the `handoff` action refuse until `isComplete`.
+- **Every field maps onto an existing input** (`maps` on each field): the
+  project summary (address, state, council, daRef, unit mix, `com`),
+  `bin_rooms` (`method.r/c`, `chute`, `allow`), the record (`projId`,
+  `levels`, `client`) and the generator draft (room location, collection
+  provider / point / street / ramp, `tokens.travel_path`, a contractor row).
+  Enum values are the calculator's own (`COLLECT_METHODS`, `CHUTE_SPECS`,
+  `ALLOWANCES`); the council rule is `glBridgeNorm`; the requirements lookup
+  mirrors `wpGuidePickServing` — all pinned by the test.
+- **Statuses**: prefilled → confirmed; answered (a number, a list or an
+  inferred answer is answered-awaiting-read-back until confirmed); tbc
+  (settles a required field, writes nothing on hand-off); skipped (optional
+  only — a required field is refused and told to use TBC). A typed edit in
+  the pane needs no read-back and is noted in the transcript as `[form]`.
+- **Not asked, on purpose**: bin counts, sizes and frequencies (the bin
+  calculator decides them from the mix, method and council service) and
+  FOGO / glass (council rates). Plan extraction (`aiExtractCore`, through
+  ai-user) does not read levels.
+- **The browser** (`wvs*` in `index.html`): `wvsPrefillFromProject` sends only
+  recorded facts (an off-by-default chute is not a fact);
+  `wvsApplyPlan` / `wvsWmpPatch` (pure) write through `writeProjectSummary`,
+  the record and the draft after `openWmpGenerator()`. An existing calculator
+  room keeps everything not asked (allocation, overrides, receivers). A
+  project with a saved draft is told to Re-pull. The overlay is its own
+  full-screen two-pane view in the generator's style, not a mode inside the
+  generator form: the generator's rooms only exist once answers are applied.
+- **Gate**: `voice-agent` checks `profiles.is_staff` (or the confirmed admin
+  address) — never the `@prowaste.au` domain, which `wmpgIsStaff` accepts
+  but an unconfirmed sign-up could claim. It runs every query as the caller,
+  so RLS applies; `wp_voice_allow()` checks the flag
+  (`app_flags.wmp_voice_setup`) and the daily caps (200 turns, 60 audio
+  minutes, a Melbourne day) before every model call; `wp_voice_record()`
+  adds the usage after. The button uses the same rule (`wvsIsStaff`).
+- **The model is reached only through `llm.mjs`** (`llmTurn`, Anthropic
+  Messages shape). Default `claude-haiku-4-5-20251001`, overridden by
+  `WMP_VOICE_MODEL_ID`. Bedrock is gate 13.
 
 ## Commercial mix on the project (2026-09-29)
 
