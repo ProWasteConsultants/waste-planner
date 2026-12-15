@@ -265,9 +265,10 @@ test('the model adapter: Anthropic today, Bedrock refuses until built, model id 
 });
 
 // ── 5. the browser's mappers ──────────────────────────────────────────────
-const client = new Function(['wvsPrefillFromProject', 'wvsApplyPlan', 'wvsWmpPatch', 'wvsStatusChip']
+const client = new Function(extractBlock(/^const WVS_DRAFT_POINT_DEFAULT = /).text + '\n' +
+  ['wvsPrefillFromProject', 'wvsApplyPlan', 'wvsWmpPatch', 'wvsStatusChip', 'wvsBarText']
   .map(n => extractBlock(new RegExp('^function ' + n + '\\(')).text).join('\n') +
-  ';return { wvsPrefillFromProject, wvsApplyPlan, wvsWmpPatch, wvsStatusChip };')();
+  ';return { wvsPrefillFromProject, wvsApplyPlan, wvsWmpPatch, wvsStatusChip, wvsBarText, WVS_DRAFT_POINT_DEFAULT };')();
 
 test('prefill sends recorded facts only — never a default', async () => {
   const S = await setup();
@@ -328,6 +329,47 @@ test('a TBC field writes nothing', async () => {
   assert.equal(d.rooms[0].collection.point, 'kerb');
   assert.equal(client.wvsStatusChip({ s: 'tbc' }, true).t, 'TBC');
   assert.equal(client.wvsStatusChip(null, true).t, 'missing');
+});
+
+test('a partly written WMP: the setup starts from it and only what it changes lands back', async () => {
+  // the generator's filler is the same words wmpgDefaultData writes
+  assert.ok(extractBlock(/^function wmpgDefaultData\(/).text.includes(`'${client.WVS_DRAFT_POINT_DEFAULT}'`));
+  const draft = { projId: 'PW3001', daRef: 'DA/12', client: 'Acme', tokens: { travel_path: 'via the lift' },
+    contractors: [{ type: 'Waste collection', company: 'Veolia' }],
+    rooms: [{ kind: 'res', location: 'Basement 1', collection: { provider: 'council', point: client.WVS_DRAFT_POINT_DEFAULT, street: 'High St' } },
+            { kind: 'res', location: 'Ground', collection: { provider: 'council', point: 'Laneway bay', street: 'Back Lane' } }] };
+  const pre = client.wvsPrefillFromProject({ projId: '' }, { apt_1br: 10, apt_2br: 0, apt_3br: 0, townhouses: 0 }, draft);
+  assert.equal(pre.job_no, 'PW3001', 'a Project ID typed in the generator is offered');
+  assert.equal(pre.da_ref, 'DA/12');
+  assert.equal(pre.room_location, 'Basement 1');
+  assert.equal(pre.collection_street, 'High St');
+  assert.equal(pre.travel_path, 'via the lift');
+  assert.equal(pre.contractor, 'Veolia');
+  assert.ok(!('collection_point' in pre), 'the generator\'s filler is not an answer');
+  // confirmed as is, plus a collection point the setup asked for
+  const values = { ...pre, collection_point: 'Kerb on High St' };
+  const d = client.wvsWmpPatch(draft, values, pre);
+  assert.equal(d.rooms[1].collection.street, 'Back Lane', 'room 2 keeps its own street — the unchanged answer is not spread');
+  assert.equal(d.rooms[1].location, 'Ground');
+  assert.equal(d.rooms[0].collection.point, 'Kerb on High St', 'a new answer lands');
+  assert.equal(d.rooms[1].collection.point, 'Kerb on High St');
+  // a changed answer lands everywhere it applies
+  const d2 = client.wvsWmpPatch(draft, { ...pre, collection_street: 'Main Rd' }, pre);
+  assert.deepEqual(d2.rooms.map(r => r.collection.street), ['Main Rd', 'Main Rd']);
+  // no prefill given → the old behaviour, every answer written
+  assert.equal(client.wvsWmpPatch(draft, values).rooms[1].collection.street, 'High St');
+});
+
+test('phone: the conversation is the screen, the inputs sit behind a bar', () => {
+  const b = client.wvsBarText({ progress: { done: 3, required: 12 }, to_confirm: ['a', 'b'], next_field: { key: 'council' } }, [{ key: 'council', label: 'Council' }]);
+  assert.deepEqual(b, { line: 'Inputs 3/12 · 2 to confirm · next: Council', pct: 25 });
+  assert.match(client.wvsBarText({ progress: { done: 12, required: 12 }, isComplete: true }, []).line, /ready to generate/);
+  const modal = extractBlock(/^function wvsEnsureModal\(/).text;
+  assert.match(modal, /@media \(max-width:760px\)/);
+  assert.match(modal, /id="wvs-bar"/);
+  assert.match(modal, /wvs-sheet-open \.wvs-side/);
+  assert.match(modal, /font-size:16px/, 'inputs at 16px so a phone does not zoom on focus');
+  assert.match(extractBlock(/^function wvsSheet\(/).text, /classList\.toggle\('wvs-sheet-open'/);
 });
 
 // ── 6. the gate is on the server ──────────────────────────────────────────

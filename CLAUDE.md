@@ -1264,6 +1264,20 @@ is Phase 3). Tested in `tests/wmp-voice-setup.test.js`.
   project with a saved draft is told to Re-pull. The overlay is its own
   full-screen two-pane view in the generator's style, not a mode inside the
   generator form: the generator's rooms only exist once answers are applied.
+- **A partly written WMP (2026-12-15).** The prefill reads the draft too (a
+  Project ID or DA ref typed there, the first room's location / point /
+  street, travel path, providers, collection contractor), so those arrive
+  as "needs confirming", never re-asked. The generator's filler point
+  (`WVS_DRAFT_POINT_DEFAULT`, pinned to `wmpgDefaultData`) is not an answer.
+  On hand-off `wvsWmpPatch(d, values, prefill)` writes only answers that
+  differ from what the setup started with, so a draft keeps its own
+  per-room values (room 2's street) and narrative; new mix and bins still
+  need the generator's Re-pull.
+- **Phone (≤760px)**: the conversation is the screen; the inputs pane is a
+  sheet behind a bar above the answer box (`wvsBarText`, pure: progress,
+  items to confirm, the next field), opened by `wvsSheet`, closed with Done
+  or Escape. Inputs are 16px so the phone does not zoom. The project page's
+  buttons wrap under the title on a phone so the button can be reached.
 - **Gate**: `voice-agent` checks `profiles.is_staff` (or the confirmed admin
   address) — never the `@prowaste.au` domain, which `wmpgIsStaff` accepts
   but an unconfirmed sign-up could claim. It runs every query as the caller,
