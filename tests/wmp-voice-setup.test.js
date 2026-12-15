@@ -372,6 +372,37 @@ test('phone: the conversation is the screen, the inputs sit behind a bar', () =>
   assert.match(extractBlock(/^function wvsSheet\(/).text, /classList\.toggle\('wvs-sheet-open'/);
 });
 
+test('voice: browser ears and mouth, Claude unchanged, swappable later', () => {
+  const pick = new Function(extractBlock(/^function wvsVoicePick\(/).text + ';return wvsVoicePick;')();
+  const chunks = new Function(extractBlock(/^function wvsSpeechChunks\(/).text + ';return wvsSpeechChunks;')();
+  const V = (name, lang, localService) => ({ name, lang, localService: !!localService });
+  // Australian first, a natural voice within it; then British; then any English
+  assert.equal(pick([V('Alex', 'en-US'), V('Karen', 'en-AU', true), V('Natasha Online (Natural)', 'en-AU')]).name, 'Natasha Online (Natural)');
+  assert.equal(pick([V('Alex', 'en-US'), V('Daniel', 'en_GB')]).name, 'Daniel');
+  assert.equal(pick([V('Alex', 'en-US'), V('Thomas', 'fr-FR')]).name, 'Alex');
+  assert.equal(pick([V('Thomas', 'fr-FR')]), null);
+  assert.equal(pick([]), null);
+  // long replies are read whole, in pieces, nothing dropped
+  const long = 'I have 84 apartments from the plans. ' + 'Is the bin room on basement level one, next to the loading dock, with a ramp to the street? '.repeat(4);
+  const parts = chunks(long, 120);
+  assert.ok(parts.every(x => x.length <= 120), JSON.stringify(parts));
+  assert.equal(parts.join(' '), long.trim().replace(/\s+/g, ' '));
+  assert.deepEqual(chunks(''), []);
+  assert.deepEqual(chunks('Short one.'), ['Short one.']);
+  // wiring: a spoken turn is the same typed turn to the server
+  const send = extractBlock(/^async function wvsSend\(/).text;
+  assert.match(send, /action: 'turn', session_id: WVS\.session\.id, text \}/);
+  assert.match(send, /j\.speech/, 'reads the server\'s speech text aloud');
+  assert.match(send, /wvsMuted\(\)/);
+  assert.match(extractBlock(/^function wvsEarsBrowser\(/).text, /'en-AU'/);
+  assert.match(extractBlock(/^async function wvsClose\(/).text, /wvsVoiceStop\(\)/, 'closing stops the mic and the voice');
+  assert.match(extractBlock(/^function wvsEnsureModal\(/).text, /id="wvs-mic"/);
+  // only the two adapters know about the browser's speech APIs
+  const other = SOURCE.split('\n').filter(l => /SpeechRecognition|speechSynthesis|SpeechSynthesisUtterance/.test(l));
+  const allowed = extractBlock(/^function wvsEarsBrowser\(/).text + extractBlock(/^function wvsMouthBrowser\(/).text;
+  for (const l of other) assert.ok(allowed.includes(l) || !/wvs/i.test(l) && !/WVS/.test(l), 'speech API outside the adapters: ' + l.trim());
+});
+
 // ── 6. the gate is on the server ──────────────────────────────────────────
 test('staff only on the server: the function checks is_staff, the SQL gates every table', () => {
   const fn = fs.readFileSync(path.join(FN, 'index.ts'), 'utf8');

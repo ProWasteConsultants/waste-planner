@@ -35816,6 +35816,7 @@ async function wvsOpen() {
   wvsEnsureModal();
   document.getElementById('wvs-overlay').style.display = 'flex';
   document.getElementById('wvs-overlay').classList.remove('wvs-sheet-open');
+  wvsVoiceInit(); wvsVoiceUi();
   document.getElementById('wvs-log').innerHTML = '';
   wvsSay('Starting the setup…');
   wvsBusy(true);
@@ -35833,20 +35834,210 @@ async function wvsOpen() {
 async function wvsClose() {
   const el = document.getElementById('wvs-overlay');
   if (el) el.style.display = 'none';
+  wvsVoiceStop();
   const s = WVS.session;
   if (s && s.status === 'active') { try { await wvsCall({ action: 'pause', session_id: s.id }); } catch (e) {} }
 }
 
-async function wvsSend() {
+async function wvsSend(opts) {
+  const voice = !!(opts && opts.voice);
   const box = document.getElementById('wvs-input');
   const text = (box?.value || '').trim();
   if (!text || WVS.busy || !WVS.session) return;
+  if (!voice) { WVS.handsFree = false; if (WVS.mouth) WVS.mouth.stop(); }
   box.value = '';
   wvsBusy(true);
-  try { wvsTake(await wvsCall({ action: 'turn', session_id: WVS.session.id, text })); }
-  catch (e) { wvsSay('⚠ ' + e.message, true); }
+  let j = null;
+  try { j = await wvsCall({ action: 'turn', session_id: WVS.session.id, text }); wvsTake(j); }
+  catch (e) { wvsSay('⚠ ' + e.message, true); WVS.handsFree = false; }
   wvsBusy(false);
-  box?.focus();
+  if (!voice) { box?.focus(); return; }
+  // spoken in → spoken out, then listen again (hands-free) until the person
+  // stops it, says nothing, types, closes, or the setup is complete
+  const open = () => document.getElementById('wvs-overlay')?.style.display === 'flex';
+  if (j && open() && !wvsMuted() && WVS.mouth) {
+    const last = [...((WVS.session && WVS.session.transcript) || [])].reverse().find(t => t.role === 'assistant');
+    WVS.hush = false; WVS.speaking = true; wvsVoiceUi();
+    await WVS.mouth.speak(j.speech || (last && last.text) || '');
+    WVS.speaking = false; wvsVoiceUi();
+  }
+  if (!j || j.finished || (WVS.state && WVS.state.isComplete)) WVS.handsFree = false;
+  if (WVS.handsFree && open() && !WVS.busy && !WVS.listening) await wvsListenOnce();
+}
+
+// ── VOICE (Phase 3, browser speech for now — 2026-12-15) ─────────────────
+// Claude is the brain and is unchanged: voice only turns speech into the
+// same typed turn, and the reply's `speech` back into sound. The ears
+// (speech → text) and the mouth (text → speech) are two swappable pieces;
+// moving to Amazon Transcribe / Polly in Sydney (gate 13) replaces
+// wvsEarsBrowser / wvsMouthBrowser and nothing else.
+// Browser speech is NOT Australian data residency: Chrome and Edge send the
+// audio to Google / Microsoft; Safari uses Apple, often on the device.
+function wvsEarsBrowser() {
+  const R = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  if (!R) return null;
+  let rec = null;
+  return {
+    name: 'browser',
+    listen(onWords) {
+      return new Promise((resolve, reject) => {
+        const r = rec = new R();
+        r.lang = 'en-AU'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+        let fin = '', done = false;
+        r.onresult = ev => {
+          let f = '', interim = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            const t = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) f += t; else interim += t;
+          }
+          fin = f;
+          if (onWords) onWords((f + ' ' + interim).replace(/\s+/g, ' ').trim());
+        };
+        r.onerror = ev => {
+          if (done) return; done = true;
+          if (ev.error === 'no-speech' || ev.error === 'aborted') resolve(fin.trim()); else reject(new Error(ev.error || 'error'));
+        };
+        r.onend = () => { if (done) return; done = true; resolve(fin.trim()); };
+        try { r.start(); } catch (e) { done = true; reject(e); }
+      });
+    },
+    stop() { try { rec && rec.stop(); } catch (e) {} },
+  };
+}
+function wvsMouthBrowser() {
+  const ss = typeof window !== 'undefined' && window.speechSynthesis;
+  if (!ss || typeof SpeechSynthesisUtterance === 'undefined') return null;
+  return {
+    name: 'browser',
+    speak(text) {
+      return new Promise(resolve => {
+        ss.cancel();
+        const parts = wvsSpeechChunks(text);
+        const voice = wvsVoicePick(ss.getVoices());
+        let i = 0, dog = null;
+        const finish = () => { clearTimeout(dog); resolve(); };
+        const next = () => {
+          clearTimeout(dog);
+          if (i >= parts.length || WVS.hush) return finish();
+          const piece = parts[i++];
+          const u = new SpeechSynthesisUtterance(piece);
+          if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-AU';
+          let moved = false;
+          const go = () => { if (!moved) { moved = true; next(); } };
+          u.onend = go; u.onerror = () => { moved = true; finish(); };
+          // browsers sometimes never report the end of an utterance: move on
+          // after a generous reading time rather than sit on "speaking…"
+          dog = setTimeout(go, 4000 + piece.length * 110);
+          try { ss.speak(u); } catch (e) { moved = true; finish(); }
+        };
+        next();
+      });
+    },
+    stop() { WVS.hush = true; try { ss.cancel(); } catch (e) {} },
+    // a phone only lets a page speak after a tap: speak nothing on the mic tap
+    prime() { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; ss.speak(u); } catch (e) {} },
+  };
+}
+
+// Pure: the voice to read replies in — Australian English first, then
+// British, then any English; a natural/neural voice within that, else a
+// local one, else the first.
+function wvsVoicePick(voices, want) {
+  const w = String(want || 'en-AU').toLowerCase();
+  const list = (voices || []).filter(v => v && v.lang);
+  const norm = l => String(l).replace('_', '-').toLowerCase();
+  const best = vs => vs.find(v => /natural|neural|premium|enhanced/i.test(v.name || '')) || vs.find(v => v.localService) || vs[0];
+  for (const ok of [l => l === w, l => l === 'en-gb', l => l.startsWith('en')]) {
+    const vs = list.filter(v => ok(norm(v.lang)));
+    if (vs.length) return best(vs);
+  }
+  return null;
+}
+
+// Pure: a reply cut into pieces short enough to be read aloud whole —
+// browsers stop long utterances part-way. Sentences first, then commas,
+// then words; nothing is dropped.
+function wvsSpeechChunks(text, max) {
+  const lim = max || 180;
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t) return [];
+  const out = [];
+  const push = piece => {
+    if (piece.length <= lim) { out.push(piece); return; }
+    let cur = '';
+    piece.split(/(?<=,)\s+|\s+/).forEach(w => {
+      if (cur && (cur + ' ' + w).length > lim) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+    });
+    if (cur) out.push(cur);
+  };
+  let cur = '';
+  t.split(/(?<=[.!?])\s+/).forEach(sn => {
+    if (cur && (cur + ' ' + sn).length > lim) { push(cur); cur = sn; } else cur = cur ? cur + ' ' + sn : sn;
+  });
+  if (cur) push(cur);
+  return out;
+}
+
+function wvsVoiceInit() {
+  if (WVS.ears === undefined) WVS.ears = wvsEarsBrowser();
+  if (WVS.mouth === undefined) WVS.mouth = wvsMouthBrowser();
+}
+// Whether replies are read aloud: this device's preference (per-device UI
+// state — the kind localStorage is allowed to hold).
+function wvsMuted() { try { return localStorage.getItem('wvs_mute') === '1'; } catch (e) { return false; } }
+function wvsMuteToggle() {
+  const m = !wvsMuted();
+  try { localStorage.setItem('wvs_mute', m ? '1' : '0'); } catch (e) {}
+  if (m && WVS.mouth) WVS.mouth.stop();
+  wvsVoiceUi();
+}
+async function wvsMic() {
+  wvsVoiceInit();
+  if (!WVS.ears) { wvsSay('Voice input is not available in this browser. Use Chrome, Edge or Safari, or type your answer.', true); return; }
+  if (WVS.listening) { WVS.handsFree = false; WVS.ears.stop(); return; } // tap again: stop
+  if (WVS.speaking) { if (WVS.mouth) WVS.mouth.stop(); }               // tap while it talks: interrupt and listen
+  if (WVS.busy || !WVS.session) return;
+  if (WVS.mouth && WVS.mouth.prime) WVS.mouth.prime();
+  WVS.handsFree = true;
+  await wvsListenOnce();
+}
+async function wvsListenOnce() {
+  const box = document.getElementById('wvs-input');
+  WVS.listening = true; wvsVoiceUi();
+  let text = '';
+  try { text = await WVS.ears.listen(words => { if (box) box.value = words; }); }
+  catch (e) {
+    WVS.handsFree = false;
+    const m = String(e && e.message || e);
+    wvsSay(/not-allowed|service-not-allowed|permission/i.test(m)
+      ? 'The microphone is blocked. Allow it for this site in the browser, then tap 🎤 again.'
+      : '⚠ Voice input stopped (' + m + '). Tap 🎤 to try again, or type.', true);
+  }
+  WVS.listening = false; wvsVoiceUi();
+  if (!text) { WVS.handsFree = false; return; } // silence ends hands-free
+  if (box) box.value = text;
+  await wvsSend({ voice: true });
+}
+function wvsVoiceStop() {
+  WVS.handsFree = false;
+  if (WVS.ears) WVS.ears.stop();
+  if (WVS.mouth) WVS.mouth.stop();
+}
+function wvsVoiceUi() {
+  const mic = document.getElementById('wvs-mic');
+  if (mic) {
+    mic.style.display = WVS.ears ? '' : 'none';
+    mic.classList.toggle('on', !!WVS.listening);
+    mic.title = WVS.listening ? 'Listening — tap to stop' : 'Tap and talk';
+  }
+  const mute = document.getElementById('wvs-mute');
+  if (mute) {
+    mute.style.display = WVS.mouth ? '' : 'none';
+    mute.textContent = wvsMuted() ? '🔇' : '🔊';
+    mute.title = wvsMuted() ? 'Replies are not read aloud — tap to turn on' : 'Replies to spoken answers are read aloud — tap to mute';
+  }
+  const st = document.getElementById('wvs-mic-state');
+  if (st) st.textContent = WVS.listening ? 'listening…' : WVS.speaking ? 'speaking…' : WVS.busy ? 'thinking…' : 'ready';
 }
 
 // A typed edit in the setup pane: saved at once; the assistant reads it on
@@ -35917,7 +36108,7 @@ async function wvsGenerate() {
 function wvsBusy(b) {
   WVS.busy = b;
   const btn = document.getElementById('wvs-send'); if (btn) btn.disabled = b;
-  const st = document.getElementById('wvs-mic-state'); if (st) st.textContent = b ? 'thinking…' : 'ready';
+  wvsVoiceUi();
 }
 function wvsSay(text, bad) {
   const log = document.getElementById('wvs-log');
@@ -35945,7 +36136,7 @@ function wvsEnsureModal() {
   .wvs-note{font-size:13px;color:#9BB0B0;}
   .wvs-note.bad{color:#EFB080;}
   .wvs-in{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #2A3838;align-items:center;}
-  .wvs-in input{flex:1;background:#0D1313;border:1px solid #3E5050;border-radius:6px;padding:10px 12px;font-size:15.5px;color:#F2F7F7;font-family:inherit;}
+  .wvs-in input{flex:1;min-width:0;background:#0D1313;border:1px solid #3E5050;border-radius:6px;padding:10px 12px;font-size:15.5px;color:#F2F7F7;font-family:inherit;}
   .wvs-pane{flex:1;overflow-y:auto;padding:14px 20px 60px;}
   .wvs-prog{height:8px;border-radius:4px;background:#1B2626;overflow:hidden;margin:4px 0 12px;}
   .wvs-prog>div{height:100%;background:#4FC3C3;}
@@ -35968,6 +36159,9 @@ function wvsEnsureModal() {
   #wvs-com-ed{border-collapse:collapse;}
   #wvs-com-ed th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#9BB0B0;text-align:left;padding:2px;}
   #wvs-overlay .wvs-side{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;}
+  .wvs-mic{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #4FC3C3;background:#182121;font-size:20px;cursor:pointer;}
+  .wvs-mic.on{background:#C62828;border-color:#EF8080;animation:wvsPulse 1.2s ease-in-out infinite;}
+  @keyframes wvsPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,128,128,.55);}50%{box-shadow:0 0 0 9px rgba(239,128,128,0);}}
   #wvs-overlay .wvs-sheet-head,#wvs-bar,#wvs-overlay .wvs-short{display:none;}
   /* Phone (2026-12-15): the conversation is the screen. The inputs pane is a
      sheet behind a bar above the answer box — tap to pull it up, tap Done to
@@ -35975,7 +36169,10 @@ function wvsEnsureModal() {
   @media (max-width:760px){
     #wvs-overlay{height:100dvh;}
     #wvs-overlay .wvs-head{padding:8px 10px;gap:8px;}
-    #wvs-overlay .wvs-hint,#wvs-overlay .wvs-long{display:none;}
+    #wvs-overlay .wvs-hint,#wvs-overlay .wvs-long,#wvs-mic-state{display:none;}
+    #wvs-overlay .wvs-head .btn{padding:7px 10px;}
+    .wvs-in{gap:6px;}
+    .wvs-in input{min-width:0;}
     #wvs-overlay .wvs-short{display:inline;}
     #wvs-overlay .wvs-head .wvs-title{flex:1;font-size:15px;}
     #wvs-overlay .wvs-chat{width:100%;min-width:0;border-right:0;}
@@ -36006,7 +36203,8 @@ function wvsEnsureModal() {
     <div class="wvs-head">
       <div class="wvs-title" style="font-size:16px;font-weight:800;white-space:nowrap;">🎙 <span class="wvs-long">WMP setup assistant</span><span class="wvs-short">WMP setup</span></div>
       <span id="wvs-mic-state" class="wvs-chip">ready</span>
-      <span class="wvs-hint" style="font-size:12px;color:#9BB0B0;flex:1;">Type your answers. Voice input comes next. Say "go back", "skip that" or "I don't know yet" at any time.</span>
+      <span class="wvs-hint" style="font-size:12px;color:#9BB0B0;flex:1;">Tap 🎤 and talk, or type. Say "go back", "skip that" or "I don't know yet" at any time.</span>
+      <button class="btn" id="wvs-mute" onclick="wvsMuteToggle()" style="display:none;">🔊</button>
       <button class="btn" id="wvs-generate" onclick="wvsGenerate()" disabled title="Available once every required input is answered, confirmed or marked TBC"><span class="wvs-long">Generate draft WMP</span><span class="wvs-short">Generate</span></button>
       <button class="btn" onclick="wvsClose()" title="Pause — reopening resumes where you left off">✕</button>
     </div>
@@ -36015,7 +36213,8 @@ function wvsEnsureModal() {
         <div id="wvs-log"></div>
         <button id="wvs-bar" type="button" onclick="wvsSheet(true)" aria-controls="wvs-pane" title="Show every input"></button>
         <div class="wvs-in">
-          <input id="wvs-input" placeholder="Type an answer…" onkeydown="if(event.key==='Enter'){event.preventDefault();wvsSend();}">
+          <button type="button" class="wvs-mic" id="wvs-mic" onclick="wvsMic()" style="display:none;" aria-label="Talk">🎤</button>
+          <input id="wvs-input" placeholder="Talk or type an answer…" onkeydown="if(event.key==='Enter'){event.preventDefault();wvsSend();}">
           <button class="btn btn-primary" id="wvs-send" onclick="wvsSend()">Send</button>
         </div>
       </div>
@@ -36032,7 +36231,9 @@ function wvsEnsureModal() {
     if (ev.key !== 'Escape') return;
     const ov = document.getElementById('wvs-overlay');
     if (ov?.style.display !== 'flex') return;
-    if (ov.classList.contains('wvs-sheet-open')) wvsSheet(false); else wvsClose();
+    if (ov.classList.contains('wvs-sheet-open')) wvsSheet(false);
+    else if (WVS.listening || WVS.speaking) wvsVoiceStop();
+    else wvsClose();
   });
 }
 
