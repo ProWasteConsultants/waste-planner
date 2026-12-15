@@ -481,6 +481,8 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 /* ── PROJECT DETAIL ── */
 .project-detail{max-width:none;}
 .detail-header{display:flex;align-items:flex-start;gap:16px;margin-bottom:24px;}
+/* a phone: the project's buttons wrap under the title instead of running off the edge */
+@media (max-width:760px){.detail-header{flex-wrap:wrap;}.detail-header>div:last-child{margin-left:0 !important;flex-wrap:wrap;}}
 .detail-back{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:16px;}
 .detail-back:hover{color:var(--teal);}
 .detail-title{font-size:22px;font-weight:700;color:var(--text);}
@@ -35613,16 +35615,19 @@ function wvsIsStaff() {
 // Pure: what the project already says, as setup field values. Only facts
 // actually recorded are sent — a default (a chute that is off because nobody
 // turned it on) is not a fact, so it is not prefilled.
+// wmpgDefaultData's filler for a room's collection point (pinned by a test)
+const WVS_DRAFT_POINT_DEFAULT = 'the designated bin collection zone';
 function wvsPrefillFromProject(p, s, wmp) {
   const out = {};
   p = p || {}; s = s || {};
   const put = (k, v) => { if (v !== undefined && v !== null && v !== '') out[k] = v; };
-  const job = String(p.projId || '').trim();
-  if (job && job !== 'xxxPW') out.job_no = job;
+  // the record's Job No. first, else a Project ID typed in a WMP draft
+  const job = [p.projId, wmp && wmp.projId].map(x => String(x || '').trim()).find(x => x && x !== 'xxxPW');
+  if (job) out.job_no = job;
   put('address', s.address || p.address);
   put('state', s.state || p.state);
   put('council', s.council || p.council);
-  put('da_ref', s.daRef);
+  put('da_ref', s.daRef || (wmp && wmp.daRef));
   const lv = parseInt(p.levels, 10);
   if (isFinite(lv) && lv > 0) out.levels = lv;
   const dw = ['apt_1br', 'apt_2br', 'apt_3br', 'townhouses'];
@@ -35642,11 +35647,13 @@ function wvsPrefillFromProject(p, s, wmp) {
   if (allowOn('TEXTILE')) out.allow_textile = true;
   const d = wmp || null;
   if (d) {
-    put('client', d.client);
+    put('client', d.client || p.client);
     const r0 = (d.rooms || [])[0];
     if (r0) {
       put('room_location', r0.location);
-      put('collection_point', r0.collection && r0.collection.point);
+      // the generator's own filler is not an answer anybody gave
+      const pt = r0.collection && r0.collection.point;
+      if (pt && pt !== WVS_DRAFT_POINT_DEFAULT) put('collection_point', pt);
       put('collection_street', r0.collection && r0.collection.street);
       if (r0.collection && r0.collection.rampGrade !== undefined && r0.collection.rampGrade !== '' && isFinite(+r0.collection.rampGrade)) out.ramp_grade = +r0.collection.rampGrade;
     }
@@ -35720,8 +35727,16 @@ function wvsApplyPlan(values, p) {
 // Pure: a copy of the generator draft with the setup's answers in it. The
 // collection facts go on every room of the matching kind (the setup asks
 // them once); the bin room location on the first room only.
-function wvsWmpPatch(d, values) {
-  const v = values || {};
+// `prefill` is what the setup was started with (wvsPrefillFromProject). An
+// answer still equal to it came FROM the project or this draft, so it is not
+// written back: a partly written draft keeps its own per-room values (room 2's
+// collection point, a Project ID typed in the generator) and only what the
+// setup actually changed or added lands.
+function wvsWmpPatch(d, values, prefill) {
+  const pre = prefill || {};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const v = {};
+  Object.entries(values || {}).forEach(([k, x]) => { if (!(k in pre) || !same(pre[k], x)) v[k] = x; });
   const out = JSON.parse(JSON.stringify(d || {}));
   if (v.job_no !== undefined) out.projId = String(v.job_no);
   if (v.client !== undefined) out.client = v.client;
@@ -35797,14 +35812,16 @@ async function wvsOpen() {
   const p = getProjects().find(x => x.id === currentProjectId);
   if (!p) { alert('Open a project first.'); return; }
   WVS.projectId = p.id; WVS.session = null; WVS.state = null;
+  WVS.prefill = wvsPrefillFromProject(p, getProjectSummary(p), p.wmp);
   wvsEnsureModal();
   document.getElementById('wvs-overlay').style.display = 'flex';
+  document.getElementById('wvs-overlay').classList.remove('wvs-sheet-open');
   document.getElementById('wvs-log').innerHTML = '';
   wvsSay('Starting the setup…');
   wvsBusy(true);
   try {
     const j = await wvsCall({ action: 'start', project_id: p.id,
-      prefill: wvsPrefillFromProject(p, getProjectSummary(p), p.wmp), context: wvsContext() });
+      prefill: WVS.prefill, context: wvsContext() });
     document.getElementById('wvs-log').innerHTML = '';
     wvsTake(j);
     if (typeof logEvent === 'function') logEvent('wmp_setup_start', { project_id: p.id });
@@ -35890,7 +35907,7 @@ async function wvsGenerate() {
   const resumed = !!(p.wmp && p.wmp.rooms && p.wmp.rooms.length);
   await openWmpGenerator();
   if (!WMPG.data) return;
-  WMPG.data = wvsWmpPatch(WMPG.data, values);
+  WMPG.data = wvsWmpPatch(WMPG.data, values, WVS.prefill);
   wmpgRenderForm(); wmpgRefreshPreview(); wmpgPersistWrite();
   const tbc = Object.entries(j.session.field_status || {}).filter(([, st]) => st && st.s === 'tbc').length;
   wmpgFlash('Setup applied' + (tbc ? ` — ${tbc} item${tbc > 1 ? 's' : ''} TBC` : '') +
@@ -35950,32 +35967,101 @@ function wvsEnsureModal() {
   .wvs-f.list>div:nth-child(2){grid-column:1 / -1;grid-row:2;}
   #wvs-com-ed{border-collapse:collapse;}
   #wvs-com-ed th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#9BB0B0;text-align:left;padding:2px;}
+  #wvs-overlay .wvs-side{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;}
+  #wvs-overlay .wvs-sheet-head,#wvs-bar,#wvs-overlay .wvs-short{display:none;}
+  /* Phone (2026-12-15): the conversation is the screen. The inputs pane is a
+     sheet behind a bar above the answer box — tap to pull it up, tap Done to
+     put it away. Same pane, same render; only where it sits changes. */
+  @media (max-width:760px){
+    #wvs-overlay{height:100dvh;}
+    #wvs-overlay .wvs-head{padding:8px 10px;gap:8px;}
+    #wvs-overlay .wvs-hint,#wvs-overlay .wvs-long{display:none;}
+    #wvs-overlay .wvs-short{display:inline;}
+    #wvs-overlay .wvs-head .wvs-title{flex:1;font-size:15px;}
+    #wvs-overlay .wvs-chat{width:100%;min-width:0;border-right:0;}
+    #wvs-log{padding:12px;font-size:16px;}
+    .wvs-msg{max-width:90%;}
+    .wvs-in{padding:10px 10px calc(10px + env(safe-area-inset-bottom));}
+    .wvs-in input,.wvs-f input,.wvs-f select,#wvs-com-ed input,#wvs-com-ed select{font-size:16px;}
+    #wvs-bar{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;background:#182121;border:0;border-top:1px solid #2A3838;color:#E7EFEF;font:inherit;font-size:14px;cursor:pointer;text-align:left;}
+    #wvs-bar .wvs-bar-prog{flex:1;height:6px;border-radius:3px;background:#0D1313;overflow:hidden;}
+    #wvs-bar .wvs-bar-prog>div{height:100%;background:#4FC3C3;}
+    #wvs-overlay .wvs-side{position:fixed;left:0;right:0;bottom:0;top:0;z-index:2;background:#131A1A;transform:translateY(100%);transition:transform .22s ease;visibility:hidden;}
+    #wvs-overlay.wvs-sheet-open .wvs-side{transform:none;visibility:visible;}
+    #wvs-overlay .wvs-sheet-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2A3838;}
+    .wvs-pane{padding:10px 10px calc(40px + env(safe-area-inset-bottom));}
+    .wvs-f{grid-template-columns:1fr auto;}
+    .wvs-f label{grid-column:1 / -1;}
+    .wvs-f.list>div:nth-child(2){grid-row:auto;}
+    #wvs-com-ed tr{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px 0;border-bottom:1px solid #2A3838;}
+    #wvs-com-ed tr:first-child{display:none;}
+    #wvs-com-ed td{width:auto !important;}
+    #wvs-com-ed td:first-child{grid-column:1 / -1;}
+  }
   `;
   document.head.appendChild(css);
   const el = document.createElement('div');
   el.id = 'wvs-overlay';
   el.innerHTML = `
     <div class="wvs-head">
-      <div style="font-size:16px;font-weight:800;white-space:nowrap;">🎙 WMP setup assistant</div>
+      <div class="wvs-title" style="font-size:16px;font-weight:800;white-space:nowrap;">🎙 <span class="wvs-long">WMP setup assistant</span><span class="wvs-short">WMP setup</span></div>
       <span id="wvs-mic-state" class="wvs-chip">ready</span>
-      <span style="font-size:12px;color:#9BB0B0;flex:1;">Type your answers. Voice input comes next. Say "go back", "skip that" or "I don't know yet" at any time.</span>
-      <button class="btn" id="wvs-generate" onclick="wvsGenerate()" disabled title="Available once every required input is answered, confirmed or marked TBC">Generate draft WMP</button>
+      <span class="wvs-hint" style="font-size:12px;color:#9BB0B0;flex:1;">Type your answers. Voice input comes next. Say "go back", "skip that" or "I don't know yet" at any time.</span>
+      <button class="btn" id="wvs-generate" onclick="wvsGenerate()" disabled title="Available once every required input is answered, confirmed or marked TBC"><span class="wvs-long">Generate draft WMP</span><span class="wvs-short">Generate</span></button>
       <button class="btn" onclick="wvsClose()" title="Pause — reopening resumes where you left off">✕</button>
     </div>
     <div class="wvs-body">
       <div class="wvs-chat">
         <div id="wvs-log"></div>
+        <button id="wvs-bar" type="button" onclick="wvsSheet(true)" aria-controls="wvs-pane" title="Show every input"></button>
         <div class="wvs-in">
           <input id="wvs-input" placeholder="Type an answer…" onkeydown="if(event.key==='Enter'){event.preventDefault();wvsSend();}">
           <button class="btn btn-primary" id="wvs-send" onclick="wvsSend()">Send</button>
         </div>
       </div>
-      <div class="wvs-pane" id="wvs-pane"></div>
+      <div class="wvs-side">
+        <div class="wvs-sheet-head">
+          <b style="flex:1;font-size:15px;">Inputs</b>
+          <button class="btn btn-primary" onclick="wvsSheet(false)">Done</button>
+        </div>
+        <div class="wvs-pane" id="wvs-pane"></div>
+      </div>
     </div>`;
   document.body.appendChild(el);
   document.addEventListener('keydown', ev => {
-    if (ev.key === 'Escape' && document.getElementById('wvs-overlay')?.style.display === 'flex') wvsClose();
+    if (ev.key !== 'Escape') return;
+    const ov = document.getElementById('wvs-overlay');
+    if (ov?.style.display !== 'flex') return;
+    if (ov.classList.contains('wvs-sheet-open')) wvsSheet(false); else wvsClose();
   });
+}
+
+// Phone: pull the inputs sheet up or put it away (a no-op look on a wide
+// screen, where the pane is always beside the conversation).
+function wvsSheet(open) {
+  const ov = document.getElementById('wvs-overlay');
+  if (!ov) return;
+  ov.classList.toggle('wvs-sheet-open', !!open);
+  if (open) {
+    const cur = WVS.state && WVS.state.next_field && document.getElementById('wvs-f-' + WVS.state.next_field.key);
+    if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 240);
+  }
+}
+
+// Pure: the phone bar's words — progress, what waits for a yes, what is next.
+function wvsBarText(st, fields) {
+  if (!st) return { line: 'Inputs', pct: 0 };
+  const p = st.progress || { done: 0, required: 0 };
+  const pct = p.required ? Math.round(100 * p.done / p.required) : 0;
+  const bits = [`Inputs ${p.done}/${p.required}`];
+  const n = (st.to_confirm || []).length;
+  if (n) bits.push(`${n} to confirm`);
+  if (st.isComplete) bits.push('ready to generate');
+  else if (st.next_field) {
+    const f = (fields || []).find(x => x.key === st.next_field.key);
+    bits.push('next: ' + ((f && f.label) || st.next_field.label || st.next_field.key));
+  }
+  return { line: bits.join(' · '), pct };
 }
 
 function wvsRender() {
@@ -35997,6 +36083,11 @@ function wvsRender() {
     gen.disabled = !ok;
     gen.className = ok ? 'btn btn-primary' : 'btn';
     gen.style.cssText = ok ? 'background:var(--green,#4BED12);color:var(--dark,#0F1414);border-color:var(--green,#4BED12);font-weight:800;' : '';
+  }
+  const bar = document.getElementById('wvs-bar');
+  if (bar) {
+    const b = wvsBarText(st, sc.fields);
+    bar.innerHTML = `<span>📋</span><span style="flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${wpEscHtml(b.line)}</span><span class="wvs-bar-prog"><div style="width:${b.pct}%;"></div></span><span>▲</span>`;
   }
   // setup pane
   const pane = document.getElementById('wvs-pane');
