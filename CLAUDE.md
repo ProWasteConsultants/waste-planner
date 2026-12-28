@@ -1725,7 +1725,7 @@ naming the cadence's source. The Collection Point:
   bin, print on the sheet and export to `A-KERB-BINS` / `A-COLLECT-BINS`.
   The engine never draws ghost bins on the canvas. Such a bin is
   **presentation, not storage** (`wsIsPresentationBin`):
-  `wsLayoutPlacedCount`, `wsLayoutUntagged`, the status line, the targets
+  `wsLayoutPlacedCount`, `wsLayoutUntagged`, the targets
   fallback and `wsTagBinsToRooms` all leave it out — an area drawn inside
   the bin room must not double-count the schedule. Deleting a kerb deletes
   its bins (stated on the button); deleting the zone prunes its bins
@@ -2108,6 +2108,9 @@ plan-view canvas. The engine is pure and lives at column 0 near `WS_VEH`
 
 ## Manoeuvrability checks (layout tab)
 
+**PWC staff only (2026-12-28):** `wsManAllowed()` gates the panel (ships hidden)
+and every way a check starts.
+
 The "Can it be wheeled?" panel animates a bin/equipment footprint along
 user-clicked waypoints and checks every pose — travel, chute bin swap (two
 runs + a swept-envelope conflict test), spin-in-place, and an automated
@@ -2222,6 +2225,16 @@ The test corpora mirror this split: `drivenPath()` in `tests/helpers.js` generat
 hand-driven input and carries the full contract (length, endpoint, continuity);
 Reeds-Shepp paths are kept as a deliberately untrackable reference that must still
 satisfy the safety invariants (bounded curvature, preserved gears, termination).
+
+## Status pill and on-screen wording (2026-12-28)
+
+Lachy's rule: minimal words, larger type. `wsFloatStatus` shows one short line
+that hides itself after a few seconds, except while a tool is armed
+(`WS._mode`), when it stays and says how to finish. Under it, only the clash
+warning (`wsLayoutUpdateStats`): no bin counts, footprint or "% used". Do not
+announce a selection or repeat shortcuts. Refusals, "would not fit" and
+assumption warnings are still stated. In the calculator, kerbside individual
+adds a line only when one bin does not hold a dwelling's share.
 
 ## Layout drawing conventions
 

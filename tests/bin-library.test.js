@@ -196,7 +196,9 @@ test('kerbside individual is one bin per dwelling; shared kerbside and bulk size
   const prov = extractSrcdocBlock('calc-iframe', /^function provision\(/).text;
   assert.ok(prov.includes('const pd=perDwellingUnits(rr.id,sec);') && prov.includes('pd!=null?(vol>0?pd:0)'), 'provision counts dwellings under kerbside individual');
   assert.ok(extractSrcdocBlock('calc-iframe', /^function getBinCount\(/).text.includes('perDwellingUnits(room,sec)'), 'the results builder agrees');
-  assert.ok(decodeSrcdoc('calc-iframe').html.includes('not enough — pick a larger bin or more frequent collection'), 'a per-dwelling bin that cannot hold its share is flagged');
+  const rows = extractSrcdocBlock('calc-iframe', /^function eqRowHtml\(/).text;
+  assert.ok(/if\(p\.per<perUnit\)w\.push\(`\$\{p\.sz\}L is too small per /.test(rows), 'a per-dwelling bin that cannot hold its share is flagged');
+  assert.ok(!rows.includes('Kerbside — individual'), 'and the method is not repeated under every stream that fits');
 });
 
 test('the council service reaches the calculator without a publish, and ↻ refreshes it', () => {
@@ -519,8 +521,6 @@ test('kerb bins are REAL placed bins: poses from the design case, tagged `kerb`,
   // counted apart from room storage everywhere a room count is taken
   assert.ok(extractBlock(/^function wsLayoutPlacedCount\(/).text.includes('!wsIsPresentationBin(b) && b.stream === stream'), 'presentation bins never satisfy a room target');
   assert.ok(extractBlock(/^function wsLayoutUntagged\(\)/).text.includes('!b.calcRoom && !wsIsPresentationBin(b)'));
-  const stats = extractBlock(/^function wsLayoutUpdateStats\(/).text;
-  assert.ok(stats.includes("if (b.kerb) { onKerb++; return; }") && stats.includes('at the kerb'), 'the status line counts them on their own');
   assert.ok(extractBlock(/^function wsCollectTargets\(\)/).text.includes('const plan = slot.bins.filter(b => !wsIsPresentationBin(b));'), 'presented bins are never their own schedule');
   assert.ok(!SOURCE.includes("cp.areas.map(a => a.m2.toFixed(1)"), 'the panel reads the area m² from the bulk pack (cp.areas carries no m² — this used to throw the moment an area held bins)');
   // the drawing: no verdict text, no kerb label, no ghost bins; the kerb line sits on the Bin room layer
@@ -567,8 +567,6 @@ test('collection point AREA bins get the same treatment: real bins tagged `colle
   assert.ok(panel.includes("'↻ Re-place bins in the area' : '⤓ Place the bins in the area'"));
   const render = extractBlock(/^function wsCollectRender\(/).text;
   assert.ok(!render.includes("mk('polygon'"), 'no engine-drawn ghost bins anywhere — the bin pass draws the real ones');
-  const stats = extractBlock(/^function wsLayoutUpdateStats\(/).text;
-  assert.ok(stats.includes('at the collection point'));
 });
 
 

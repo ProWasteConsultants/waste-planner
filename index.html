@@ -2047,11 +2047,12 @@ body.wp-anon .ws-top-chip{display:none;}
         </div>
 
         <!-- floating status strip: mirrors tool status so it survives panel collapse -->
-        <!-- THE status home: instructions on top, live stats beneath — the
-             panel itself carries no status line. -->
-        <div id="ws-float-status" style="display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:12;background:rgba(20,26,26,0.92);border:1px solid #333;border-radius:8px;padding:6px 16px;font-size:12px;color:rgba(255,255,255,0.8);max-width:60%;text-align:center;pointer-events:none;">
+        <!-- THE status home: one short line, which hides itself unless a tool is
+             waiting on a click (wsFloatStatus), with only a clash warning
+             beneath. The panel itself carries no status line. -->
+        <div id="ws-float-status" style="display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:12;background:rgba(20,26,26,0.92);border:1px solid #333;border-radius:8px;padding:8px 18px;font-size:15px;line-height:1.35;color:#fff;max-width:60%;text-align:center;pointer-events:none;">
           <span id="ws-float-status-txt" style="display:block;"></span>
-          <span id="ws-layout-stats" class="wsl-stats" style="display:block;margin-left:0;"></span>
+          <span id="ws-layout-stats" style="display:block;font-size:13px;color:#FFB74D;"></span>
         </div>
 
         <!-- floating selection pill: verbs travel with the selected item -->
@@ -2193,7 +2194,8 @@ body.wp-anon .ws-top-chip{display:none;}
             <!-- Manoeuvrability: friendly wheel-through checks. Building managers
                  and cleaners see this panel, so the words on screen stay plain —
                  the engineering numbers live under "Numbers for the report". -->
-            <div class="wsl-group">
+            <!-- PWC staff only (wsManAllowed). Ships hidden, so it fails closed. -->
+            <div class="wsl-group" id="ws-man-group" style="display:none;">
               <div class="wsl-group-hd">Can it be wheeled? <span style="font-weight:400;font-size:9.5px;color:rgba(255,255,255,0.4);text-transform:none;letter-spacing:0;">bins &amp; equipment</span></div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
                 <button class="wsl-btn" onclick="wsManTravelStart()" title="Pick a bin, click its route, and watch it move — green means it fits, red shows where it gets stuck.">▶ Watch a bin move</button>
@@ -2306,7 +2308,7 @@ body.wp-anon .ws-top-chip{display:none;}
               </div>
             </div>
             <div style="margin-top:auto;padding:4px 2px;">
-              <div id="ws-swept-status" style="font-size:11.5px;color:rgba(255,255,255,0.6);line-height:1.5;">Pick a vehicle, click 🚗 Drive, then click waypoints on the plan.</div>
+              <div id="ws-swept-status" style="font-size:11.5px;color:rgba(255,255,255,0.6);line-height:1.5;">Pick a vehicle, then 🚗 Drive.</div>
               <div id="ws-swept-metrics" style="font-size:11.5px;color:#4BED12;font-weight:600;"></div>
             </div>
           </div>
@@ -4487,12 +4489,13 @@ function eqRowHtml(rr,sec,s,p){
     bits.push({icon:'⇣',cls:'wsr-eq-chute',txt:`beneath chute: &lt;b&gt;${p.recv.label}&lt;/b&gt;${share}${min}`,
                m2:p.recv.fp!=null?fmtM2(p.recv.fp):null});
   }
+  const w=[];
+  // One bin per dwelling is the method, so it is not repeated on every row —
+  // only a bin too small for its share is said.
   if(p.perDwelling&amp;&amp;p.n&gt;0){
     const perUnit=p.vol/Math.max(1,p.n);
-    bits.push({icon:'🏠',cls:'wsr-eq-council',txt:`&lt;span class=&quot;wsr-eq-meta&quot;&gt;Kerbside — individual&lt;/span&gt; one ${p.sz}L bin per ${sec==='c'?'tenancy':'dwelling'} · ${p.dwellings} ${sec==='c'?'tenancies':'dwellings'} · each holds ${fmtVol(p.per)}/wk against ${fmtVol(perUnit)}/wk`+
-      (p.per&lt;perUnit?' &lt;b style=&quot;color:#EFB080&quot;&gt;· not enough — pick a larger bin or more frequent collection&lt;/b&gt;':'')});
+    if(p.per&lt;perUnit)w.push(`${p.sz}L is too small per ${sec==='c'?'tenancy':'dwelling'} — holds ${fmtVol(p.per)}/wk, needs ${fmtVol(perUnit)}/wk.`);
   }
-  const w=[];
   // A size picked earlier that this method (or council) no longer offers is
   // snapped by defSize — the snap is stated, never silent, and the pick is
   // kept so switching the method back restores it.
@@ -20450,7 +20453,7 @@ function wsShowTab(name, btn) {
 
   const tab = document.getElementById('ws-tab-' + name);
   tab.style.display = 'flex';
-  if (name === 'layout') { wsRenderFixturePalette(); wsRenderZonePalette(); wsRenderEquipPalette(); wsWireCanvasDrop(); wsRenderBinThumb(); }
+  if (name === 'layout') { wsManGateRender(); wsRenderFixturePalette(); wsRenderZonePalette(); wsRenderEquipPalette(); wsWireCanvasDrop(); wsRenderBinThumb(); }
 
   const sweptOverlay = document.getElementById('ws-swept-overlay');
   const scaleWrap = document.getElementById('ws-scale-wrap');
@@ -20480,7 +20483,6 @@ function wsShowTab(name, btn) {
     if (WS_EQUIP_DB === null) wsLoadEquipmentDB(); else wsLayoutPopulateBins();
     if (typeof wsCouncilReqsRefresh === 'function') wsCouncilReqsRefresh();
     wsRenderLayoutLayer();
-    wsLayoutStatus('Pick a bin + stream then Place bins, or Draw room. Click a bin to select — drag moves, R rotates, Del deletes.');
   } else if (name === 'swept') {
     if (sweptOverlay) sweptOverlay.style.display = 'none';   // native tool — no iframe
     const eb2 = document.getElementById('ws-export-btn');
@@ -22027,13 +22029,32 @@ function wsLayoutSlot() {
 function wsLayoutStatus(t) {
   wsFloatStatus(t);
 }
+// A message clears itself after a few seconds (longer for longer text). While a
+// tool is armed it stays: it says how to finish what was started. '' only
+// refreshes the clash line, so a re-render never brings back an old message.
+let _wsFloatTimer = null;
 function wsFloatStatus(t) {
   const fs = document.getElementById('ws-float-status');
   const tx = document.getElementById('ws-float-status-txt');
   if (!fs || !tx) return;
-  if (t && String(t).trim()) tx.textContent = t;
-  const stats = (document.getElementById('ws-layout-stats')?.textContent || '').trim();
-  fs.style.display = (tx.textContent.trim() || stats) ? '' : 'none';
+  const msg = t ? String(t).trim() : '';
+  if (msg) {
+    tx.textContent = msg;
+    clearTimeout(_wsFloatTimer);
+    const expire = () => {
+      if (typeof WS !== 'undefined' && WS._mode) { _wsFloatTimer = setTimeout(expire, 1500); return; }
+      wsFloatClear();
+    };
+    _wsFloatTimer = setTimeout(expire, Math.max(5000, msg.length * 80));
+  }
+  const warn = (document.getElementById('ws-layout-stats')?.textContent || '').trim();
+  fs.style.display = (tx.textContent.trim() || warn) ? '' : 'none';
+}
+function wsFloatClear() {
+  clearTimeout(_wsFloatTimer);
+  const tx = document.getElementById('ws-float-status-txt');
+  if (tx) tx.textContent = '';
+  wsFloatStatus('');
 }
 function wsLayoutAutosave() { if (typeof wsScheduleAutosave === 'function') wsScheduleAutosave(); }
 function wsLayoutSnap(v, mpp) { const g = 0.025 / mpp; return Math.round(v / g) * g; }
@@ -22058,12 +22079,12 @@ function wsLayoutDo(a) {   // `a` is reassigned by the duplicate path
     // a selected receiver turns a quarter on its own — the chute stays put
     const rc = slot.chutes.find(x => x.id === WS_LAYOUT.sel);
     const o = rc && rc.openings && rc.openings[WS_LAYOUT.selOp];
-    if (!o || o.rx == null || rc.locked) { wsLayoutStatus('Select a receiver (or its chute) first, then Rotate.'); return; }
+    if (!o || o.rx == null || rc.locked) { wsLayoutStatus('Select a receiver first.'); return; }
     wsLayoutSnapshot();
     o.rrot = (Math.floor((wsRecvRot(rc, o) + 0.01) / 90) * 90 + 90) % 360;
   } else if (a === 'rotate') {
     const rows = wsSelected(slot).filter(r => !r.item.locked);
-    if (!rows.length) { wsLayoutStatus('Select a bin, chute or equipment item first, then Rotate (or press R).'); return; }
+    if (!rows.length) { wsLayoutStatus('Select an item first.'); return; }
     wsLayoutSnapshot();
     rows.forEach(r => {
       const t = r.item;
@@ -22086,17 +22107,17 @@ function wsLayoutDo(a) {   // `a` is reassigned by the duplicate path
   } else if (a === 'lock') {
     const t = slot.bins.find(x => x.id === WS_LAYOUT.sel) || slot.chutes.find(x => x.id === WS_LAYOUT.sel) ||
               slot.equip.find(x => x.id === WS_LAYOUT.sel);
-    if (!t) { wsLayoutStatus('Click a bin, chute or equipment item first, then Lock (or press L).'); return; }
+    if (!t) { wsLayoutStatus('Select an item first.'); return; }
     wsLayoutSnapshot();
     t.locked = !t.locked;
     wsLayoutStatus(t.locked
-      ? '🔒 Locked — it will not move, rotate or delete, and Generate treats it as a keep-out.'
-      : '🔓 Unlocked — it can be moved and will be repacked by Generate.');
+      ? '🔒 Locked'
+      : '🔓 Unlocked');
   } else if (a === 'copy' || a === 'cut' || a === 'duplicate') {
     // Copy works on whatever is selected: bin, equipment/fixture (doors
     // included) or chute. Rooms are not copied — they are drawn.
     const rows = wsSelected(slot);
-    if (!rows.length) { wsLayoutStatus('Select something first, then copy.'); return; }
+    if (!rows.length) { wsLayoutStatus('Select an item first.'); return; }
     WS_LAYOUT_CLIP = { rows: rows.map(r => ({ kind: r.kind, selKind: r.selKind, item: wsCloneItem(r.item, 0, 0, null) })) };
     if (a === 'cut') {
       wsLayoutSnapshot();
@@ -22118,7 +22139,7 @@ function wsLayoutDo(a) {   // `a` is reassigned by the duplicate path
       if (rows.length < 2) { wsLayoutStatus('Select two or more items to group them.'); return; }
       wsLayoutSnapshot();
       wsGroupItems(all, rows.map(r => r.item.id));
-      wsLayoutStatus('Grouped ' + rows.length + ' items — they select and move together. Ctrl+Shift+G ungroups.');
+      wsLayoutStatus('Grouped ' + rows.length + ' items — Ctrl+Shift+G ungroups');
     } else {
       wsLayoutSnapshot();
       const n = wsUngroupItems(all, rows.map(r => r.item.id));
@@ -22131,7 +22152,7 @@ function wsLayoutDo(a) {   // `a` is reassigned by the duplicate path
   }
   if (a === 'paste') {
     if (!WS_LAYOUT_CLIP || !WS_LAYOUT_CLIP.rows || !WS_LAYOUT_CLIP.rows.length) {
-      wsLayoutStatus('Nothing copied yet — select something and press Ctrl+C.'); return; }
+      wsLayoutStatus('Nothing copied yet.'); return; }
     const mpp = wsSweptMpp() || 0.05;
     // offset by a visible amount so the copy never hides exactly under the original
     const off = 0.35 / mpp;
@@ -22149,7 +22170,7 @@ function wsLayoutDo(a) {   // `a` is reassigned by the duplicate path
     wsTagBinsToRooms(slot.rooms, slot.bins);
     wsTagBinsToRooms(slot.rooms, slot.equip);
     wsSelSet(ids, WS_LAYOUT_CLIP.rows[0].selKind);
-    wsLayoutStatus('Pasted ' + ids.length + ' item' + (ids.length === 1 ? '' : 's') + ' — drag to position.');
+    wsLayoutStatus('Pasted ' + ids.length + ' item' + (ids.length === 1 ? '' : 's'));
   } else if (a === 'delete') {
     let hit = false, wasLocked = false;
     // Deleting a room removes the outline only — the bins inside stay on the plan
@@ -22205,10 +22226,10 @@ function wsLayoutDo(a) {   // `a` is reassigned by the duplicate path
         wsLayoutSnapshot(); arr.splice(k, 1); WS_LAYOUT.sel = null; hit = true;
       }
     });
-    if (wasLocked) { wsLayoutStatus('🔒 Locked — press L to unlock before deleting.'); return; }
-    if (!hit) { wsLayoutStatus('Click something to select it first, then Delete.'); return; }
+    if (wasLocked) { wsLayoutStatus('🔒 Locked — L unlocks'); return; }
+    if (!hit) { wsLayoutStatus('Select an item first.'); return; }
     const pruned = wsCollectPruneAreaBins(slot);
-    if (pruned) wsLayoutStatus('Collection point area removed with its ' + pruned + ' bin' + (pruned === 1 ? '' : 's') + ' — Ctrl+Z brings both back.');
+    if (pruned) wsLayoutStatus('Collection point area removed with its ' + pruned + ' bin' + (pruned === 1 ? '' : 's') + ' — Ctrl+Z undoes');
   }
   wsRenderLayoutLayer(); wsLayoutAutosave();
 }
@@ -22223,13 +22244,13 @@ function wsLayoutClearPage() {
 function wsNeedScale() {
   const m = wsSweptMpp();
   if (m) return m;
-  wsLayoutStatus('⚠ Set the drawing Scale and Paper size above — everything placed is dimensioned, so nothing can be drawn until the scale is known.');
+  wsLayoutStatus('⚠ Set the scale and paper size first (top bar).');
   wsRenderLayoutLayer();
   return null;
 }
 function wsLayoutMpp() {
   const mpp = wsSweptMpp();
-  if (!mpp) { wsLayoutStatus('Set the drawing scale + paper size in the top bar first.'); return null; }
+  if (!mpp) { wsLayoutStatus('⚠ Set the scale and paper size first (top bar).'); return null; }
   return mpp;
 }
 function wsLayoutCurBin() {
@@ -22244,7 +22265,7 @@ function wsLayoutPlaceMode() {
   WS._mode = 'layoutbin'; WS_LAYOUT.roomStart = null; WS_LAYOUT.sel = null;
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  wsLayoutStatus('Click the plan to place bins — keeps placing. Double-click or Esc to stop.');
+  wsLayoutStatus('Click to place bins — Esc to stop');
 }
 function wsLayoutRoomMode() {
   if (WS.pdfDoc && !wsNeedScale()) return;
@@ -22266,7 +22287,7 @@ function wsLayoutEndMode() {
   const area = document.getElementById('ws-canvas-area');
   if (area) area.style.cursor = '';
   wsRenderLayoutLayer();
-  wsLayoutStatus('Click a bin to select — drag moves, R rotates, Del deletes.');
+  wsFloatClear();
 }
 function wsLayoutPlaceAt(x, y) {
   const mpp = wsLayoutMpp(); if (!mpp) return;
@@ -23166,8 +23187,8 @@ function wsLayoutRoomClick(x, y) {
   if (pts.length >= 3 && Math.hypot(p.x - pts[0].x, p.y - pts[0].y) < 14) { wsLayoutRoomFinish(); return; }
   pts.push(p);
   wsLayoutStatus(pts.length < 3
-    ? `${pts.length} point${pts.length === 1 ? '' : 's'} — keep clicking the corners.`
-    : `${pts.length} points — click the first point again, or press Enter, to close the outline.`);
+    ? 'Click the next corner.'
+    : 'Click the next corner — Enter to finish');
   wsRenderLayoutLayer();
 }
 function wsLayoutRoomFinish() {
@@ -23186,7 +23207,7 @@ function wsLayoutRoomFinish() {
     // anything already sitting inside the new outline belongs to it
     wsTagBinsToRooms(wsLayoutSlot().rooms, wsLayoutSlot().bins);
     WS_LAYOUT.sel = nr.id; WS_LAYOUT.selKind = 'room';
-    wsLayoutStatus('Room drawn — select it to name it, assign a schedule, or fill it from the Bin Calculator.');
+    wsLayoutStatus('Room drawn');
       wsLayoutAutosave();
   }
   WS_LAYOUT.roomPts = null;
@@ -24084,7 +24105,7 @@ function wsCollectKerbMode() {
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
   wsCollectMsg('Click along the kerb where bins go out — corner by corner. Double-click (or Enter) to finish.');
-  wsLayoutStatus('Tracing the kerb — click each corner, double-click to finish.');
+  wsLayoutStatus('Click along the kerb — double-click to finish');
 }
 function wsCollectKerbClick(x, y) {
   if (!WS_COLLECT.trace) WS_COLLECT.trace = [];
@@ -24173,7 +24194,7 @@ function wsCollectKerbSelect(i) {
   const k = wsCollectSlot().kerbs[i]; if (!k) return;
   wsSelSet([k.id], 'kerb');
   wsRenderLayoutLayer(); wsCollectPanelRefresh();
-  wsLayoutStatus('Kerb ' + String.fromCharCode(65 + i) + ' selected — drag the line to move it with its bins, corners reshape, ⊕ adds a corner, right-click a corner removes it, Del deletes it.');
+  wsLayoutStatus('Kerb ' + String.fromCharCode(65 + i) + ' selected');
 }
 function wsCollectKerbIndex(id) { return wsCollectSlot().kerbs.findIndex(k => k.id === id); }
 // The collection point AREA gets the same treatment: every bulk-method bin
@@ -24654,8 +24675,16 @@ function wsManMoverOf(hit, mpp) {
            beh: wsManBehaviour({ kind: 'equip', w: hit.w, d: hit.d }, lib) };
 }
 
+// The wheel-through checks are PWC staff only: one gate for the panel and for
+// every way a check starts.
+function wsManAllowed() { return typeof wmpgIsStaff === 'function' && wmpgIsStaff(); }
+function wsManGateRender() {
+  const g = document.getElementById('ws-man-group');
+  if (g) g.style.display = wsManAllowed() ? '' : 'none';
+}
 // ── the three flows ──
 function wsManTravelStart() {
+  if (!wsManAllowed()) return;
   const mpp = wsLayoutMpp(); if (!mpp) return;
   wsManStop();
   WS_MAN.pend = { kind: 'travel', stage: 'pick', pts: [] };
@@ -24665,17 +24694,18 @@ function wsManTravelStart() {
   wsLayoutStatus('Click the bin (or equipment) you want to move.');
 }
 function wsManChangeoverStart() {
+  if (!wsManAllowed()) return;
   const mpp = wsLayoutMpp(); if (!mpp) return;
   const slot = wsLayoutSlot();
   const recv = [];
   slot.chutes.forEach(ch => (ch.openings || []).forEach(o => { if (o.rx != null) recv.push({ x: o.rx, y: o.ry }); }));
-  if (!recv.length) { wsLayoutStatus('No chute bin position on this plan yet — place a chute first, or use ▶ Watch a bin move.'); return; }
+  if (!recv.length) { wsLayoutStatus('Place a chute first.'); return; }
   wsManStop();
   WS_MAN.pend = { kind: 'swap', stage: 'pickOut', pts: [], recvs: recv };
   WS._mode = 'layoutman';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  wsLayoutStatus('Chute bin swap — first, click the FULL bin that sits under the chute.');
+  wsLayoutStatus('Click the FULL bin under the chute.');
 }
 function wsManClick(x, y) {
   const p = WS_MAN.pend; if (!p) return;
@@ -24686,16 +24716,16 @@ function wsManClick(x, y) {
     if (!mover) { wsLayoutStatus('That spot is empty — click a bin.'); return; }
     if (p.stage === 'pick') {
       p.mover = mover; p.stage = 'path'; p.pts = [{ x: mover.x, y: mover.y }];
-      wsLayoutStatus(mover.label + ' — now click its route, corner by corner. Double-click (or Enter) where it should end.');
+      wsLayoutStatus('Click its route — double-click to finish');
     } else if (p.stage === 'pickOut') {
       p.moverOut = mover;
       p.recv = p.recvs.reduce((a, r) => (!a || Math.hypot(r.x - mover.x, r.y - mover.y) < Math.hypot(a.x - mover.x, a.y - mover.y)) ? r : a, null);
       p.stage = 'outPath'; p.pts = [{ x: mover.x, y: mover.y }];
-      wsLayoutStatus('Now click the route the full bin takes OUT of the way — double-click where it ends up.');
+      wsLayoutStatus('Click its route out — double-click to finish');
     } else {
-      if (mover.id === p.moverOut.id) { wsLayoutStatus('That is the full bin — click the EMPTY bin that will replace it.'); return; }
+      if (mover.id === p.moverOut.id) { wsLayoutStatus('That is the full bin — click the EMPTY one.'); return; }
       p.moverIn = mover; p.stage = 'inPath'; p.pts = [{ x: mover.x, y: mover.y }];
-      wsLayoutStatus('Click the empty bin’s route toward the chute — double-click (or Enter) and it will finish under the chute.');
+      wsLayoutStatus('Click its route to the chute — double-click to finish');
     }
     wsRenderLayoutLayer(); return;
   }
@@ -24706,12 +24736,12 @@ function wsManFinish() {
   const p = WS_MAN.pend; if (!p) return;
   const mpp = wsLayoutMpp(); if (!mpp) return;
   if (p.stage === 'path') {
-    if (p.pts.length < 2) { wsLayoutStatus('Click at least one more point — where should the bin end up?'); return; }
+    if (p.pts.length < 2) { wsLayoutStatus('Click where the bin should end up.'); return; }
     wsManRunTravel(p, mpp);
   } else if (p.stage === 'outPath') {
-    if (p.pts.length < 2) { wsLayoutStatus('Click at least one more point — where does the full bin end up?'); return; }
+    if (p.pts.length < 2) { wsLayoutStatus('Click where the full bin should end up.'); return; }
     p.outPts = p.pts.slice(); p.stage = 'pickIn'; p.pts = [];
-    wsLayoutStatus('Good. Now click the EMPTY bin that will take its place.');
+    wsLayoutStatus('Now click the EMPTY bin.');
     wsRenderLayoutLayer();
   } else if (p.stage === 'inPath') {
     p.pts.push({ x: p.recv.x, y: p.recv.y });
@@ -24744,6 +24774,7 @@ function wsManRunSwap(p, mpp) {
   wsManBanner();
 }
 function wsManAccessRun() {
+  if (!wsManAllowed()) return;
   const mpp = wsLayoutMpp(); if (!mpp) return;
   wsManStop();
   const slot = wsLayoutSlot();
@@ -24757,11 +24788,12 @@ function wsManAccessRun() {
   wsRenderLayoutLayer();
 }
 function wsManSpinRun() {
+  if (!wsManAllowed()) return;
   const mpp = wsLayoutMpp(); if (!mpp) return;
   const slot = wsLayoutSlot();
   const b = slot.bins.find(x => x.id === WS_LAYOUT.sel) ||
             slot.equip.find(x => x.id === WS_LAYOUT.sel && !x.door && !WS_DOOR_KINDS[x.code] && !x.aisle && !wsIsZone(x));
-  if (!b) { wsLayoutStatus('Click a bin to select it first, then hit 🔃 Spin test.'); return; }
+  if (!b) { wsLayoutStatus('Select a bin first.'); return; }
   wsManStop();
   const fp = b.type ? wsBinFp(b, mpp) : wsFpRect(b.x, b.y, b.w / 2 / mpp, b.d / 2 / mpp, b.rot || 0);
   const env = wsManEnvBuild(slot, mpp, [b.id], null);
@@ -25167,9 +25199,7 @@ function wsLayoutSelectAt(x, y, additive) {
   if (hit) {
     const n = pick(hit.id, 'bin');
     wsRenderLayoutLayer();
-    const bt = wsBinType(hit.type);
-    wsLayoutStatus(n > 1 ? n + ' items selected — Ctrl+G groups, Ctrl+X cuts, Del deletes.'
-                         : `Selected ${bt ? bt.label : 'bin'} — drag to move, R rotates, Del deletes.`);
+    if (n > 1) wsLayoutStatus(n + ' selected');
     return;
   }
   const ch = wsLayoutHitChute(x, y, mpp);
@@ -25177,19 +25207,13 @@ function wsLayoutSelectAt(x, y, additive) {
     pick(ch.chute.id, ch.op == null ? 'chute' : 'recv');
     WS_LAYOUT.selOp = ch.op == null ? null : ch.op;   // which receiver, when one is selected
     wsRenderLayoutLayer();
-    const cs = WS_CHUTE_SPECS[ch.chute.type] || {};
-    const opSel = ch.op == null ? null : ch.chute.openings[ch.op];
-    wsLayoutStatus(ch.op == null
-      ? `Selected ${cs.label} — drag to move, R rotates (receivers turn with it), Del deletes.`
-      : `Selected ${wsRecvDims(opSel.recv, opSel.fpM2, opSel).spec.label} receiver — drag to reposition, R or the ⟳ handle rotates it on its own; the circles show the chute-angle limits.`);
     return;
   }
   const eq = wsLayoutHitEquip(x, y, mpp);
   if (eq) {
     const n = pick(eq.id, 'equip');
     wsRenderLayoutLayer();
-    wsLayoutStatus(n > 1 ? n + ' items selected — Ctrl+G groups, Ctrl+X cuts, Del deletes.'
-                         : `Selected ${eq.label} — drag to move, R rotates, Ctrl+C/V copies, Del deletes.`);
+    if (n > 1) wsLayoutStatus(n + ' selected');
     return;
   }
   // The kerb line: mousedown already selected it — the click that follows must
@@ -25211,8 +25235,8 @@ function wsLayoutSelectAt(x, y, additive) {
     wsRenderLayoutLayer();
     const rec = wsRoomReconcile(rm.id, wsRoomTargets(rm, WS_CALC_ROOMS), wsLayoutSlot().bins);
     wsLayoutStatus(rec.rows.length
-      ? `Selected ${rm.name || 'room'} — ${rec.placed}/${rec.required} bins placed.`
-      : `Selected ${rm.name || 'room'} — assign a bin room schedule to reconcile it.`);
+      ? `${rm.name || 'Room'} — ${rec.placed}/${rec.required} bins placed.`
+      : `${rm.name || 'Room'} — no schedule assigned.`);
     return;
   }
   wsSelSet([]);
@@ -25348,12 +25372,11 @@ function wsLayoutBind() {
       if (h.type === 'vertex') {
         wsRoomEnsurePts(room);
         WS_LAYOUT.drag = { kind: 'roomvert', id: room.id, vi: h.vi, moved: false };
-        wsLayoutStatus('Reshaping the room \u2014 drag the corner, release to set. Right-click it (or Backspace) removes it.');
+        wsLayoutStatus('Right-click a corner to remove it');
       } else {
         wsLayoutSnapshot();
         const vi = wsRoomInsertVertex(room, h.edge, h.x, h.y);
         WS_LAYOUT.drag = { kind: 'roomvert', id: room.id, vi, moved: true };
-        wsLayoutStatus('Corner added — drag to position it.');
       }
       wsLayoutSetCursor('pointer');
       wsRenderLayoutLayer();
@@ -25384,21 +25407,19 @@ function wsLayoutBind() {
           wsKerbDeleteVertex(k, hk.vi);
           wsCollectPlaceBins([k.id], { noSnap: true });   // the pack follows the new line
           wsLayoutAutosave();
-          wsLayoutStatus('Corner removed — the bins re-packed along the kerb.');
-        } else wsLayoutStatus('A kerb keeps at least its two ends — press Del to delete the whole kerb.');
+          wsLayoutStatus('Corner removed — bins re-packed.');
+        } else wsLayoutStatus('A kerb needs two ends — Del removes the whole kerb.');
         if (e.button === 2) WS_LAYOUT._markCtx = true;   // squelch the browser menu that follows
         WS_LAYOUT.drag = null;
       } else if (hk.part === 'vertex') {
         WS_LAYOUT.drag = { kind: 'kerbvert', id: k.id, vi: hk.vi, moved: false };
-        wsLayoutStatus('Reshaping ' + name + ' — drag the corner, release to set (the bins re-pack). Right-click a corner removes it.');
+        wsLayoutStatus('Right-click a corner to remove it');
       } else if (hk.part === 'mid') {
         wsLayoutSnapshot();
         const vi = wsKerbInsertVertex(k, hk.vi);
         WS_LAYOUT.drag = { kind: 'kerbvert', id: k.id, vi, moved: true };
-        wsLayoutStatus('Corner added — drag to position it.');
       } else {
         WS_LAYOUT.drag = { kind: 'kerbbody', id: k.id, lastX: p.x, lastY: p.y, startX: p.x, startY: p.y, moved: false };
-        wsLayoutStatus(name + ' selected — drag to move it with its bins, corners reshape, ⊕ adds a corner, right-click a corner removes it, Del deletes it.');
       }
       wsRenderLayoutLayer();
       wsCollectPanelRefresh();
@@ -25437,7 +25458,6 @@ function wsLayoutBind() {
           if (Math.hypot(p.x - (boxC.x + cb.w * Fc / 2), p.y - boxC.y) <= wsHandleHitR()) {
             WS_LAYOUT.drag = { kind: 'markresize', id: selM.id, moved: false };
             WS.isPanning = false;
-            wsLayoutStatus('Resizing the callout — the text re-wraps to the width. Release to set.');
             e.preventDefault();
             return;
           }
@@ -25448,8 +25468,6 @@ function wsLayoutBind() {
         wsSelSet([mh.id], 'markup');
         WS_LAYOUT.drag = { kind: 'mark', part: mh.part, id: mh.id, offX: p.x - mh.px, offY: p.y - mh.py, moved: false };
         WS.isPanning = false;
-        wsLayoutStatus(mh.part === 'tip' ? 'Re-aiming the callout arrow — release to set.'
-          : 'Callout selected — drag to move it, drag the arrowhead to re-aim, Del deletes it.');
         wsRenderLayoutLayer();
         e.preventDefault();
         return;
@@ -25470,21 +25488,19 @@ function wsLayoutBind() {
             wsMarkDeleteVertex(m, hm.vi);
             wsLayoutAutosave();
             wsLayoutStatus('Point removed.');
-          } else wsLayoutStatus('A route keeps at least two points — press Del to delete the whole path.');
+          } else wsLayoutStatus('A route needs two points — Del removes the whole path.');
           if (e.button === 2) WS_LAYOUT._markCtx = true;   // squelch the browser menu that follows
           WS_LAYOUT.drag = null;
         } else if (hm.part === 'vertex') {
           WS_LAYOUT.drag = { kind: 'markvert', id: m.id, vi: hm.vi, moved: false };
-          wsLayoutStatus('Reshaping — drag the point, release to set. Right-click a point removes it.');
+          wsLayoutStatus('Right-click a point to remove it');
         } else if (hm.part === 'mid') {
           wsLayoutSnapshot();
           const a = m.pts[hm.vi], b = m.pts[(hm.vi + 1) % m.pts.length];
           m.pts.splice(hm.vi + 1, 0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
           WS_LAYOUT.drag = { kind: 'markvert', id: m.id, vi: hm.vi + 1, moved: true };
-          wsLayoutStatus('Point added — drag to position it.');
         } else {
           WS_LAYOUT.drag = { kind: 'markbody', id: m.id, lastX: p.x, lastY: p.y, moved: false };
-          wsLayoutStatus(`${(WS_MARK_STYLE[m.kind] || {}).label || 'Markup'} selected — drag to move it, points reshape, ⊕ adds one, Del deletes it.`);
         }
         wsRenderLayoutLayer();
         e.preventDefault();
@@ -25524,9 +25540,7 @@ function wsLayoutBind() {
         WS.isPanning = false;
         WS_LAYOUT.drag = room.locked ? null
           : { kind: 'room', id: room.id, lastX: p.x, lastY: p.y, startX: p.x, startY: p.y, moved: false };
-        wsLayoutStatus(room.locked
-          ? '🔒 Room locked — press L to unlock before moving it.'
-          : `${room.name || 'Room'} \u2014 drag to move it and everything inside; corners reshape, + adds a corner, right-click a corner removes it.`);
+        if (room.locked) wsLayoutStatus('🔒 Room locked — L unlocks');
         wsRenderLayoutLayer();
         e.preventDefault();
         return;
@@ -25546,7 +25560,7 @@ function wsLayoutBind() {
       WS.isPanning = false;
       // a locked item can be selected (to unlock it) but never dragged
       WS_LAYOUT.drag = grabbed.locked ? null : grabbed;
-      if (grabbed.locked) wsLayoutStatus('🔒 Locked — press L or the Lock button to unlock, then move it.');
+      if (grabbed.locked) wsLayoutStatus('🔒 Locked — L unlocks');
       wsRenderLayoutLayer();
       e.preventDefault();
     }
@@ -25861,8 +25875,8 @@ function wsLayoutBind() {
         WS_LAYOUT.drag = null;
         WS_LAYOUT._justDragged = dg.moved;
         wsRenderLayoutLayer();
-        wsLayoutStatus(ids.length ? `${ids.length} item${ids.length === 1 ? '' : 's'} selected — Ctrl+G groups, Ctrl+X cuts, Del deletes.`
-                                  : 'Nothing in the selection band.');
+        wsLayoutStatus(ids.length ? `${ids.length} selected`
+                                  : 'Nothing selected.');
         return;
       }
       if (dg.moved) {
@@ -26506,45 +26520,15 @@ function wsRenderLayoutLayer() {
 }
 function wsLayoutUpdateStats(slot, mpp) {
   const el = document.getElementById('ws-layout-stats'); if (!el) return;
-  if (!slot.bins.length && !slot.rooms.length && !slot.chutes.length && !slot.equip.length) { el.textContent = ''; if (typeof wsFloatStatus === 'function') wsFloatStatus(''); return; }
-  const byStream = {};
-  let fp = 0, onKerb = 0, inArea = 0;
-  slot.bins.forEach(b => {
-    if (b.kerb) { onKerb++; return; }   // presentation, not storage — counted on its own
-    if (b.collectArea) { inArea++; return; }
-    const bt = wsBinType(b.type); if (!bt) return;
-    const st = WS_STREAMS.find(s => s.id === b.stream);
-    const key = st ? st.label : '?';
-    byStream[key] = (byStream[key] || 0) + 1;
-    fp += bt.w * bt.d;
-  });
-  let roomA = 0;
-  if (mpp) slot.rooms.forEach(r => { roomA += (r.x2 - r.x1) * (r.y2 - r.y1) * mpp * mpp; });
-  const parts = [`${slot.bins.length - onKerb - inArea} bins`];
-  for (const k in byStream) parts.push(`${byStream[k]} ${k}`);
-  if (onKerb) parts.push(`${onKerb} at the kerb`);
-  if (inArea) parts.push(`${inArea} at the collection point`);
-  if (fp) parts.push(`${fp.toFixed(1)} m² footprint`);
-  slot.chutes.forEach(c => { const cs = WS_CHUTE_SPECS[c.type]; if (cs) fp += cs.w * cs.d; });
-  // aisles are clearance, not plant; a traced zone claims its measured area
-  slot.equip.forEach(e => {
-    if (e.aisle) return;
-    fp += (e.pts && e.pts.length >= 3 && mpp) ? wsPolyArea(e.pts, mpp) : e.w * e.d;
-  });
-  if (slot.chutes.length) parts.push(`${slot.chutes.length} chute${slot.chutes.length === 1 ? '' : 's'}`);
-  if (slot.equip.length) parts.push(`${slot.equip.length} equipment`);
-  if (roomA) parts.push(`room ${roomA.toFixed(1)} m²` + (fp ? ` · ${(fp / roomA * 100).toFixed(0)}% used` : ''));
-  el.textContent = parts.join(' · ');
+  // Only what needs fixing: the counts are on the bin room cards.
   const cl = WS_LAYOUT._clash || [];
-  if (cl.length) {
-    const uniq = [...new Set(cl)];
-    el.textContent += ` · ⚠ ${cl.length} bin${cl.length === 1 ? '' : 's'} clashing with ${uniq.join(', ')}`;
-  }
+  el.textContent = cl.length
+    ? `⚠ ${cl.length} bin${cl.length === 1 ? '' : 's'} clashing with ${[...new Set(cl)].join(', ')}` : '';
   // C5: advisory council warnings track the same render cadence as the stats
   if (typeof wsCouncilWarnRender === 'function') wsCouncilWarnRender();
   // Generate-for-room enablement follows selection, on the same cadence
   if (typeof wsUpdateRoomGenBtn === 'function') wsUpdateRoomGenBtn();
-  if (typeof wsFloatStatus === 'function') wsFloatStatus('');   // stats line lives in the pill
+  if (typeof wsFloatStatus === 'function') wsFloatStatus('');   // the clash line lives in the pill
 }
 // Emit each distinct item once as a BLOCK, then reference it per instance with
 // INSERT. Smaller files, and redefining the block in CAD restyles every copy.
@@ -27178,7 +27162,7 @@ function wsGenerateRoomLayout() {
   const slot = wsLayoutSlot();
   const room = el.room, pts = el.pts;
   const items = wsGenItemsForRoom(room, slot);
-  if (!items.length) { wsLayoutStatus('Nothing to arrange — every bin in this room is locked, and locked items never move.'); return; }
+  if (!items.length) { wsLayoutStatus('Nothing to arrange — every bin here is locked.'); return; }
   wsLayoutSnapshot();   // exactly one snapshot: one click = one undo step
   const kept = slot.bins.filter(b => b.locked || !wsPointInPoly(pts, b.x, b.y));
   const keeps = wsKeepoutFps({ ...slot, bins: kept }, mpp, { locked: true });
@@ -27197,17 +27181,17 @@ function wsGenerateRoomLayout() {
   wsRenderLayoutLayer(); wsLayoutAutosave();
   wsLayoutStatus(best.res.left > 0
     ? `${room.name || 'Room'} arranged — ${best.res.placed.length} placed, ${best.res.left} would not fit. Enlarge the room or clear space.`
-    : `${room.name || 'Room'} arranged — ${best.res.placed.length} bins placed. Generate again for a fresh arrangement; Ctrl+Z undoes in one step.`);
+    : `${room.name || 'Room'} arranged — ${best.res.placed.length} bins placed.`);
 }
 function wsGenerateLayout() {
   const mpp = wsNeedScale(); if (!mpp) return;
   const slot = wsLayoutSlot();
-  if (!slot.rooms.length) { wsLayoutStatus('Draw a bin room first (⬠ Bin room) — Generate packs bins inside rooms.'); return; }
+  if (!slot.rooms.length) { wsLayoutStatus('Draw a bin room first.'); return; }
   const jobs = slot.rooms
     .map(room => ({ room, pts: wsRoomPts(room), items: wsGenItemsForRoom(room, slot) }))
     .filter(j => j.items.length);
   if (!jobs.length) {
-    wsLayoutStatus('Nothing to lay out — link a calculator room card to a room, or place some (unlocked) bins inside one first.');
+    wsLayoutStatus('Nothing to lay out — assign a schedule to a room first.');
     return;
   }
   const keeps = wsKeepoutFps(slot, mpp, { locked: true });
@@ -27240,7 +27224,7 @@ function wsGenerateLayout() {
   const best = variants[0];
   wsLayoutStatus(best.left > 0
     ? `Generated — best option places ${best.bins.length}, ${best.left} would not fit. Enlarge the room or clear space.`
-    : `Generated ${variants.length} options — click the chips to compare, then just keep working (or ✕ to revert).`);
+    : `Generated ${variants.length} options — pick one in the panel.`);
 }
 function wsGenApply(i) {
   const gen = WS_LAYOUT.gen; if (!gen || !gen.variants[i]) return;
@@ -27289,7 +27273,7 @@ function wsRoomFillFromCalc(roomId) {
   if (!targets.length) {
     wsLayoutStatus(room.calcRoom
       ? 'That schedule has no bins for the streams assigned to this room.'
-      : 'Assign a bin room schedule to this room first — use the ▦ button on the room pill.');
+      : 'Assign a schedule to this room first (▦).');
     return;
   }
   const items = targets.map(t => {
@@ -27833,7 +27817,7 @@ function wsPaletteDragStart(e, id, kind) {
   try { e.dataTransfer.setData('text/plain', 'wspick:' + id); e.dataTransfer.effectAllowed = 'copy'; } catch (err) {}
 }
 function wsPaletteDragHint(label) {
-  wsLayoutStatus(`${label}: drag the tile onto the plan to place it.`);
+  wsLayoutStatus(`Drag ${label} onto the plan.`);
 }
 // One item lands where it was dropped, then is selected — the click-to-place
 // path's own functions, so a dropped item is identical to a clicked one.
@@ -27865,7 +27849,7 @@ function wsPickerDropAt(pick, x, y) {
     const sx = WS_STREAMS.find(t => t.id === b.stream);
     const rec = (WS_EQUIP_DB || []).find(r => r.id === b.type);
     if (!(rec && wsEquipStreamIssues(rec).length))   // keep the library-row warning on screen
-      wsLayoutStatus(`${lbl} placed${sx ? ' (' + sx.label + ')' : ''} and selected — drag to move, R rotates, Del deletes.`);
+      wsLayoutStatus(`${lbl} placed${sx ? ' (' + sx.label + ')' : ''}`);
   }
 }
 function wsPickerFilter() {
@@ -27924,9 +27908,7 @@ function wsZoneMode(typeId) {
   WS._mode = 'layoutfixture';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  const kept = (nw == null || nd == null) ? ' (keeping the size you typed)' : '';
-  const lbl = t.id === 'CUSTOM' ? ' Type its label in the palette first — or double-click it later to rename.' : '';
-  wsLayoutStatus(`Click to place the ${t.label} at the W×D set in the palette${kept} — or use ▱ Draw to trace its real outline.${lbl} Esc to stop.`);
+  wsLayoutStatus(`Click to place ${t.label} — or ▱ Draw its outline`);
 }
 // Double-click a placed zone to rename it. Any zone type takes a caption — it
 // is presentation only; reconciliation and the provision link key on
@@ -27963,7 +27945,7 @@ function wsZoneDrawMode() {
   WS._mode = 'layoutroom';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  wsLayoutStatus(`Click the corners of the ${t.label} — Enter or double-click to close. Esc cancels.`);
+  wsLayoutStatus(`Click the corners of the ${t.label} — Enter to finish`);
 }
 function wsZonePolyFinish(pts, mpp) {
   const t = WS_ZONE_TYPES[(WS_LAYOUT._zonePoly || {}).type];
@@ -27984,10 +27966,10 @@ function wsZonePolyFinish(pts, mpp) {
     wsLayoutEndMode();
     wsRenderLayoutLayer();
     // after endMode, so its default hint does not stomp the measurement
-    wsLayoutStatus(`${t.label} drawn — ${wsPolyArea(pts, mpp).toFixed(1)} m² measured from the outline.`);
+    wsLayoutStatus(`${t.label} drawn — ${wsPolyArea(pts, mpp).toFixed(1)} m²`);
     if (t.id === 'COLLECT' && typeof wsCollectPlaceAreaBins === 'function') {
       const n = wsCollectPlaceAreaBins([it.id]);
-      if (n) wsLayoutStatus(`${t.label} drawn — ${wsPolyArea(pts, mpp).toFixed(1)} m²; ${n} bin${n === 1 ? '' : 's'} placed in it (drag, R rotates, Del deletes).`);
+      if (n) wsLayoutStatus(`${t.label} drawn — ${wsPolyArea(pts, mpp).toFixed(1)} m²; ${n} bin${n === 1 ? '' : 's'} placed`);
     }
     return;
   }
@@ -28013,7 +27995,7 @@ function wsFixtureMode(code) {
   WS._mode = 'layoutfixture';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  wsLayoutStatus('Click to place ' + WS_LAYOUT._fixture.label + '. Esc to stop.');
+  wsLayoutStatus('Click to place ' + WS_LAYOUT._fixture.label + ' — Esc to stop');
 }
 function wsAisleMode() {
   // Aisles ride the fixture-placement pipeline (same mode, Esc, click routing)
@@ -28025,7 +28007,7 @@ function wsAisleMode() {
   WS._mode = 'layoutfixture';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  wsLayoutStatus('Click to place a ' + wMm + 'mm clearance aisle. Drag its end handles to set length, R rotates. Esc to stop.');
+  wsLayoutStatus('Click to place a ' + wMm + 'mm aisle — drag its ends to set the length');
 }
 // Placement is SINGLE-SHOT. It used to stay armed, so the very next click —
 // the one meant to select what you just placed — dropped another copy instead.
@@ -28058,7 +28040,7 @@ function wsFixtureAt(x, y) {
   wsLayoutEndMode();
   WS_LAYOUT.sel = id; WS_LAYOUT.selKind = 'equip';
   wsLayoutAutosave(); wsRenderLayoutLayer();
-  wsLayoutStatus(`${f.label} placed and selected — drag to move, R rotates, Ctrl+C/V copies, Del deletes.`);
+  wsLayoutStatus(`${f.label} placed`);
 }
 
 // ── MARKUPS ──────────────────────────────────────────────────────────────────
@@ -28121,7 +28103,7 @@ function wsMarkExit() {
   if (ov) ov.style.pointerEvents = s.pe || 'all';
   wsMarkSyncButtons();
   wsRenderLayoutLayer();
-  wsLayoutStatus('Markup done — back to the tool you had open.');
+  wsFloatClear();
 }
 function wsMarkSyncButtons() {
   const kind = WS._mode === 'layoutmark' && WS_LAYOUT._mark ? WS_LAYOUT._mark.kind : null;
@@ -28142,8 +28124,8 @@ function wsMarkMode(kind) {
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
   wsMarkSyncButtons();
   wsLayoutStatus(kind === 'text'
-    ? 'Callout: click what the arrow should POINT AT.'
-    : `${WS_MARK_STYLE[kind].label}: click each point (Shift holds 90°), then press Enter or double-click to finish. Esc cancels.`);
+    ? 'Click what the arrow points at.'
+    : 'Click each point — double-click to finish · Shift = 90°');
 }
 // Shift while drawing a route/measure/area locks the leg to 90° — the point
 // lands on the dominant axis from the previous one, the same convention as the
@@ -28158,7 +28140,7 @@ function wsMarkClick(x, y, shift) {
   if (m.kind === 'text') {
     m.pts.push({ x, y });
     if (m.pts.length === 1) {
-      wsLayoutStatus('Callout: now click where the TEXT BOX should sit.');
+      wsLayoutStatus('Click where the text goes.');
       wsRenderLayoutLayer(); return;
     }
     const t = prompt('Callout text:', '');
@@ -28172,7 +28154,6 @@ function wsMarkClick(x, y, shift) {
   }
   if (shift && m.pts.length) ({ x, y } = wsMarkConstrainPt(m.pts[m.pts.length - 1], x, y));
   m.pts.push({ x, y });
-  wsLayoutStatus(`${WS_MARK_STYLE[m.kind].label}: ${m.pts.length} point${m.pts.length === 1 ? '' : 's'} — Shift holds 90°, Enter or double-click finishes.`);
   wsRenderLayoutLayer();
 }
 function wsMarkFinish() {
@@ -28496,7 +28477,7 @@ function wsLayoutRenderTargets() {
 function wsLayoutPickRoom(roomId) {
   WS_LAYOUT.activeCalcRoom = roomId;
   const rm = WS_CALC_ROOMS.find(r => r.id === roomId);
-  if (rm) wsLayoutStatus(rm.name + ' selected — draw a room and it will be tagged to this one.');
+  if (rm) wsLayoutStatus('Draw a room for ' + rm.name);
   wsLayoutRenderTargets();
 }
 function wsLayoutPickTarget(roomId, stream, typeId) {
@@ -28506,7 +28487,7 @@ function wsLayoutPickTarget(roomId, stream, typeId) {
   if (typeof wsPickerSyncSel === 'function') wsPickerSyncSel();
   wsLayoutPlaceMode();
   const rm = WS_CALC_ROOMS.find(r => r.id === roomId);
-  if (rm) wsLayoutStatus('Placing into ' + rm.name + ' — click to drop bins. Esc to stop.');
+  if (rm) wsLayoutStatus('Placing into ' + rm.name + ' — Esc to stop');
 }
 // Drop a rectangle at a calc room's recommended area (×2 the bin footprint).
 function wsLayoutRoomSizeMode(roomId) {
@@ -28576,7 +28557,7 @@ function wsLayoutChuteMode(roomId) {
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
   const cs = WS_CHUTE_SPECS[rm.chute.type] || WS_CHUTE_SPECS.SINGLE;
-  wsLayoutStatus('Click where the ' + cs.label.toLowerCase() + ' sits — receivers drop in beneath each opening.');
+  wsLayoutStatus('Click where the ' + cs.label.toLowerCase() + ' sits.');
 }
 // One placement routine for every path in: the click mode below, the calc-
 // toggle sync, and the room-card drop. Replaces any chute this calc room
@@ -28608,7 +28589,7 @@ function wsLayoutChuteAt(x, y) {
   wsLayoutAutosave(); wsLayoutEndMode();
   const unknown = ch.openings.filter(o => !wsRecvDims(o.recv, o.fpM2, o).known);
   wsLayoutStatus((WS_CHUTE_SPECS[ch.type] || {}).label + ' placed for ' + rm.name +
-    (unknown.length ? ' — compactor size is a placeholder until the equipment library has its footprint.' : ' — drag the body or any receiver to adjust.'));
+    (unknown.length ? ' — compactor size is a placeholder until the equipment library has its footprint.' : ''));
 }
 // Keep placed chutes in step with the calculator's chute settings. Runs on
 // every calc update: a toggle ON with a drawn room places the chute in that
@@ -28691,7 +28672,7 @@ function wsLayoutRoomSizeAt(x, y) {
   slot.rooms.push({ x1: x, y1: y, x2: x + wM / mpp, y2: y + dM / mpp, calcRoom: rm.id, name: rm.name, kind: rm.kind, targetM2: rm.areaM2 });
   wsLayoutAutosave();
   wsLayoutEndMode();
-  wsLayoutStatus(rm.name + ' drawn at ~' + rm.areaM2.toFixed(1) + ' m² (' + wM.toFixed(1) + ' × ' + dM.toFixed(1) + ' m) — bins dropped inside are attributed to it.');
+  wsLayoutStatus(rm.name + ' drawn at ~' + rm.areaM2.toFixed(1) + ' m² (' + wM.toFixed(1) + ' × ' + dM.toFixed(1) + ' m)');
 }
 function wsLayoutStampMode(roomId) {
   if (!WS.pdfDoc) { alert('Upload a PDF plan first.'); return; }
@@ -28700,7 +28681,7 @@ function wsLayoutStampMode(roomId) {
   WS._mode = 'layoutstamp';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
-  wsLayoutStatus('Click where the bin rows should start — remaining required bins lay out from there.');
+  wsLayoutStatus('Click where the bin rows start.');
 }
 function wsLayoutStampAt(x, y) {
   const mpp = wsLayoutMpp(); if (!mpp) return;
@@ -28727,7 +28708,7 @@ function wsLayoutStampAt(x, y) {
     cy = rowY + bd / 2 + gap * 2;
   });
   if (!placedAny) { WS_LAYOUT.undo.pop(); wsLayoutStatus('All required bins already placed ✓'); }
-  else { wsLayoutAutosave(); wsLayoutStatus((room ? room.name + ' stamped' : 'Schedule stamped') + ' — drag bins to arrange. Targets update live.'); }
+  else { wsLayoutAutosave(); wsLayoutStatus((room ? room.name + ' stamped' : 'Schedule stamped') + ''); }
   WS._mode = null;
   const area = document.getElementById('ws-canvas-area'); if (area) area.style.cursor = '';
   wsRenderLayoutLayer();
@@ -28945,7 +28926,7 @@ function wsAutoPathStart(){
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
   document.getElementById('ws-swept-status').textContent =
-    '\u2728 Auto: click the vehicle START position (rear axle).';
+    'Click the start position (rear axle).';
 }
 let _wsAutoRaf = false;
 function wsAutoMove(e){
@@ -29013,7 +28994,7 @@ function wsSweptDriveStart() {
   const gb = document.getElementById('ws-swept-gear');
   if (gb) { gb.style.display = ''; gb.textContent = '⬆ Fwd'; gb.style.color = '#00A651'; }
   document.getElementById('ws-swept-status').textContent =
-    `Path ${s.paths.length}: click to place the vehicle START. Then the truck previews as you steer — CLICK to lock each waypoint. R = reverse gear. Double-click to finish.`;
+    'Click where the truck starts.';
 }
 function wsSweptCanvasPoint(e) {
   const canvas = document.getElementById('ws-pdf-canvas');
@@ -29093,7 +29074,7 @@ function wsSweptDriveFinish() {
   if (!path || path.pos.length < 5) {
     if (path) { s.paths.pop(); s.active = s.paths.length - 1; }
     wsRenderSweptLayer();
-    document.getElementById('ws-swept-status').textContent = 'Path discarded (too short). 🚗 Drive to start again.';
+    document.getElementById('ws-swept-status').textContent = 'Path too short — discarded.';
     return;
   }
   wsSweptFinalize();
@@ -29113,7 +29094,7 @@ function wsSweptGear() {
   // mirror swept status into the floating strip (it survives panel collapse)
   const sw = document.getElementById('ws-swept-status');
   if (sw && window.MutationObserver) {
-    new MutationObserver(() => { if (typeof wsFloatStatus === 'function') wsFloatStatus(sw.textContent); })
+    new MutationObserver(() => { if (sw.textContent.trim()) wsFloatStatus(sw.textContent); else wsFloatClear(); })
       .observe(sw, { childList: true, characterData: true, subtree: true });
   }
   const svg = document.getElementById('ws-overlay-svg');
@@ -29148,7 +29129,7 @@ function wsSweptGear() {
 function wsActivateSweptDraw() {
   if (!WS.pdfDoc) { alert('Upload a PDF plan first.'); return; }
   WS_SWEPT.drawing = true;
-  document.getElementById('ws-swept-status').textContent = 'Click points on the plan to trace the vehicle route. Double-click to finish.';
+  document.getElementById('ws-swept-status').textContent = 'Click the route — double-click to finish.';
   document.getElementById('ws-canvas-area').style.cursor = 'crosshair';
   document.getElementById('ws-overlay-svg').style.pointerEvents = 'all';
   WS._mode = 'swept';
@@ -29193,7 +29174,7 @@ function wsClearSweptPath() {
   const me = document.getElementById('ws-swept-metrics');
   if (me) me.textContent = '';
   const st = document.getElementById('ws-swept-status');
-  if (st) st.textContent = 'Cleared. 🚗 Drive to draw a swept path on this page.';
+  if (st) st.textContent = 'Cleared.';
   const gb = document.getElementById('ws-swept-gear');
   if (gb) gb.style.display = 'none';
   wsRenderSweptLayer();
@@ -31306,15 +31287,11 @@ function wsSweptFinalize(){
   path.result.clr = wsTracksFromPos(usePos, vc, mpp);
   wsRenderSweptLayer();
   const r = path.result;
-  const all = [...r.tkFR, ...r.tkFL, ...r.tkRR, ...r.tkRL];
-  let mx=Infinity,Mx=-Infinity,my=Infinity,My=-Infinity;
-  all.forEach(p=>{mx=Math.min(mx,p.x);Mx=Math.max(Mx,p.x);my=Math.min(my,p.y);My=Math.max(My,p.y);});
   let pLen=0; for(let i=1;i<r.tkPath.length;i++)pLen+=Math.hypot(r.tkPath[i].x-r.tkPath[i-1].x,r.tkPath[i].y-r.tkPath[i-1].y);
   const s = wsSweptSlot();
   document.getElementById('ws-swept-metrics').textContent =
-    `Path ${s.active+1}: envelope ${((Mx-mx)*mpp).toFixed(1)}×${((My-my)*mpp).toFixed(1)}m · length ${(pLen*mpp).toFixed(1)}m` + (estimated ? ' · SCALE NOT SET — estimated' : '');
-  document.getElementById('ws-swept-status').textContent =
-    `✓ Path ${s.active+1} generated — Ackermann model, ${v.lockS ? v.lockS.toFixed(1) + 's lock-to-lock (vehicle spec)' : '6.0s lock-to-lock per Austroads AP-G34-23'}. 🚗 Drive again for another path (e.g. exit route). Verify with traffic engineer for DA.`;
+    `✓ Path ${s.active+1} · ${(pLen*mpp).toFixed(1)} m long` + (estimated ? ' · SCALE NOT SET — estimated' : '');
+  document.getElementById('ws-swept-status').textContent = '';
   const dx = document.getElementById('ws-swept-dxf');
   if (dx) { dx.disabled = false; dx.style.opacity = '1'; }
   wsScheduleAutosave();
@@ -31369,7 +31346,7 @@ function wsCalibrationCircle(){
   document.getElementById('ws-swept-metrics').textContent =
     `CAL: kerb ⌀${drawnKerb.toFixed(2)}m (model ${cal.kerbDia.toFixed(2)}) · wall ⌀${drawnWall.toFixed(2)}m (model ${cal.wallDia.toFixed(2)}) · inner ⌀${cal.innerDia.toFixed(2)}m · ${ok ? '✓ SELF-TEST PASS' : '✗ CHECK MODEL'}` + (estimated ? ' · SCALE NOT SET' : '');
   document.getElementById('ws-swept-status').textContent =
-    `⌀ Full-lock calibration — ${v.name}. Compare kerb ⌀ to the spec-sheet turning circle (e.g. Urbin II 14m³: 17.4m kerb / 19m wall). ✕ Clear removes it.`;
+    `Full-lock circle — ${v.name}. Compare the kerb ⌀ with its spec sheet.`;
   const dx = document.getElementById('ws-swept-dxf');
   if (dx) { dx.disabled = false; dx.style.opacity = '1'; }
 }
@@ -31624,13 +31601,13 @@ function wsOnCanvasClick(e) {
   } else if (WS._mode === 'sweptauto' && WS_AUTO) {
     if (WS_AUTO.stage === 'startPos') {
       WS_AUTO.start = { x, y, hdg: 0 }; WS_AUTO.stage = 'startHdg';
-      document.getElementById('ws-swept-status').textContent = '\u2728 Auto: move to set the START heading (vehicle facing), then click.';
+      document.getElementById('ws-swept-status').textContent = 'Aim the truck, then click.';
     } else if (WS_AUTO.stage === 'startHdg') {
       WS_AUTO.start.hdg = Math.atan2(y - WS_AUTO.start.y, x - WS_AUTO.start.x); WS_AUTO.stage = 'endPos';
-      document.getElementById('ws-swept-status').textContent = '\u2728 Auto: click the vehicle END position (rear axle).';
+      document.getElementById('ws-swept-status').textContent = 'Click the end position (rear axle).';
     } else if (WS_AUTO.stage === 'endPos') {
       WS_AUTO.end = { x, y, hdg: 0 }; WS_AUTO.stage = 'endHdg';
-      document.getElementById('ws-swept-status').textContent = '\u2728 Auto: move to set the END heading \u2014 the path previews live \u2014 then click to generate.';
+      document.getElementById('ws-swept-status').textContent = 'Aim the truck, then click to finish.';
     } else if (WS_AUTO.stage === 'endHdg') {
       WS_AUTO.end.hdg = Math.atan2(y - WS_AUTO.end.y, x - WS_AUTO.end.x);
       wsAutoFinish();
@@ -31641,7 +31618,7 @@ function wsOnCanvasClick(e) {
     path.pos = []; path.nodes = [{ x, y }];
     path.commits = [{ posLen: 0, state: { fx: x, fy: y, hdg: null, delta: 0 } }];
     WS_SWEPT.driving = 'driving';
-    document.getElementById('ws-swept-status').textContent = 'Steer — the truck previews. CLICK to lock a waypoint, R = reverse, ↩ Undo reverts a waypoint, double-click to finish.';
+    document.getElementById('ws-swept-status').textContent = 'Click to steer · R = reverse · double-click to finish';
     wsRenderSweptLayer();
   } else if (WS._mode === 'sweptdrive' && WS_SWEPT.driving === 'driving') {
     // COMMIT the tentative segment at this waypoint
@@ -32626,6 +32603,7 @@ function wsOpenProject(project, opts = {}) {
   const stage = wpPlanStage(opts.stage || WS_STAGE.id);
   if (stage !== WS_STAGE.id) wsStageSet(stage, { noLoad: true });
   wsStageRenderSwitch();
+  wsManGateRender();
   const s = getProjectSummary(project);
   if (Object.keys(s).length) {
     WS.extractData = { ...s };
