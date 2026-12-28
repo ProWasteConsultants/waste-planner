@@ -37,65 +37,6 @@ function integrateSegs(segs, sx, sy, sth, R) {
   return { x, y, th };
 }
 
-/** Build a pos[] (the shape wsRefinePos consumes) from planner points. */
-function posFromPts(pts, wbPx, jitter = 0, rnd = null) {
-  return pts.map(p => {
-    const rx = p.x + (jitter && rnd ? (rnd() - 0.5) * jitter : 0);
-    const ry = p.y + (jitter && rnd ? (rnd() - 0.5) * jitter : 0);
-    return { rx, ry, hdg: p.hdg, fx: rx + wbPx * Math.cos(p.hdg), fy: ry + wbPx * Math.sin(p.hdg), rev: !!p.rev };
-  });
-}
-
-/**
- * Simulate a HAND-DRIVEN path — the input wsRefinePos is actually for.
- *
- * Reproduces what wsSweptDriveMove stores in path.pos: the rear axle integrated
- * through the bicycle model, steering toward a moving cursor under the same
- * curvature and steer-rate limits, with cursor noise injected into the steering
- * command. The result is kinematically valid but visibly wobbly — jitter shows up
- * as steering chatter within the limits, not as limit violations.
- *
- * @param ws  the loaded engine (for wsNormA / wsDeltaMax / WS_LOCK_TO_LOCK_M)
- * @param v   vehicle
- * @param mpp metres per pixel
- * @param rnd seeded RNG
- */
-function drivenPath(ws, v, mpp, rnd, { step = 4, minSteps = 90, spanSteps = 160, noise = 0.5, gearFlipChance = 0.35 } = {}) {
-  const WB = v.wb / mpp;
-  const deltaMax = ws.wsDeltaMax(v);
-  const kMax = Math.tan(deltaMax) / WB;
-  const steerRate = (2 * deltaMax) / (ws.WS_LOCK_TO_LOCK_M / mpp);
-
-  let rx = 500, ry = 500, hdg = (rnd() * 2 - 1) * Math.PI, delta = 0, rev = rnd() < 0.25;
-  const pos = [];
-  let target = null, hold = 0;
-  const total = minSteps + Math.floor(rnd() * spanSteps);
-
-  for (let s = 0; s < total; s++) {
-    if (hold <= 0) {
-      const a = rnd() * Math.PI * 2, d = 120 + rnd() * 260;
-      target = { x: rx + Math.cos(a) * d, y: ry + Math.sin(a) * d };
-      hold = 25 + Math.floor(rnd() * 60);
-      if (s > 0 && rnd() < gearFlipChance) rev = !rev;   // driver shifts gear
-    }
-    hold--;
-    const dir = rev ? -1 : 1;
-    const travel = hdg + (dir < 0 ? Math.PI : 0);
-    const alpha = ws.wsNormA(Math.atan2(target.y - ry, target.x - rx) - travel);
-    let kappa = 2 * Math.sin(alpha) / Math.max(Math.hypot(target.x - rx, target.y - ry), 40);
-    kappa += (rnd() - 0.5) * kMax * noise;             // cursor jitter
-    let dDes = Math.atan(dir * kappa * WB);
-    if (dDes > deltaMax) dDes = deltaMax;
-    if (dDes < -deltaMax) dDes = -deltaMax;
-    const dd = dDes - delta, mx = steerRate * step;
-    delta += Math.abs(dd) > mx ? Math.sign(dd) * mx : dd;
-    rx += dir * step * Math.cos(hdg); ry += dir * step * Math.sin(hdg);
-    hdg = ws.wsNormA(hdg + (dir * step / WB) * Math.tan(delta));
-    pos.push({ rx, ry, hdg, rev, fx: rx + WB * Math.cos(hdg), fy: ry + WB * Math.sin(hdg) });
-  }
-  return pos;
-}
-
 /** The raw run-length-encoded gear sequence, including runs too short for wsGearSegments. */
 function gearRuns(pos) {
   const runs = [];
@@ -123,4 +64,4 @@ function mppElements({ scale = 100, paperWmm = 841, canvasWidth = 1682 } = {}) {
 
 const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(p * (s.length - 1))]; };
 
-module.exports = { rng, normA, TAU, posLength, integrateSegs, posFromPts, drivenPath, gearRuns, selectEl, canvasEl, checkboxEl, mppElements, pct };
+module.exports = { rng, normA, TAU, posLength, integrateSegs, gearRuns, selectEl, canvasEl, checkboxEl, mppElements, pct };

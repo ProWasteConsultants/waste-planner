@@ -42,11 +42,11 @@ test('wsRearAxleRadius: reference vehicle rear-axle radius matches the closed fo
   assert.ok(Math.abs(got - 5.798404) < 1e-5, `Rr ${got} drifted from 5.798404 m`);
 });
 
-test('wsDeltaMax: max steer follows the bicycle model and stays inside the 45° cap', () => {
+test('wsDeltaMax: max steer follows the bicycle model and stays inside the 55° guard', () => {
   const d = ws.wsDeltaMax(VEH);
   const expected = Math.atan(VEH.wb / ws.wsRearAxleRadius(VEH));
   assert.ok(Math.abs(d - expected) < 1e-12, `deltaMax ${d} vs ${expected}`);
-  assert.ok(d <= 45 * Math.PI / 180 + 1e-12, 'deltaMax exceeded the 45° mechanical cap');
+  assert.ok(d <= 55 * Math.PI / 180 + 1e-12, 'deltaMax exceeded the 55° guard');
   // ≈41.3° for this chassis — the pre-fix model understeered it to ~26°.
   assert.ok(Math.abs(d * 180 / Math.PI - 41.34) < 0.05, `deltaMax ${(d * 180 / Math.PI).toFixed(2)}° drifted`);
 });
@@ -96,7 +96,9 @@ test('every built-in preset produces a physically sane calibration', () => {
     assert.ok(Number.isFinite(cal.kerbDia) && cal.kerbDia > 0, `${v.id}: bad kerb ⌀`);
     assert.ok(cal.wallDia > cal.kerbDia, `${v.id}: wall ⌀ ${cal.wallDia} not outside kerb ⌀ ${cal.kerbDia}`);
     assert.ok(cal.innerDia < cal.kerbDia, `${v.id}: inner ⌀ not inside kerb ⌀`);
-    assert.ok(d > 0 && d <= 45 * Math.PI / 180 + 1e-12, `${v.id}: deltaMax ${d} out of range`);
+    // Strictly inside the 55° guard: a clipped vehicle would turn wider than its spec sheet.
+    assert.ok(d > 0 && d < 55 * Math.PI / 180 - 1e-9, `${v.id}: deltaMax ${d} out of range`);
+    assert.ok(Math.abs(d - Math.atan(v.wb / ws.wsRearAxleRadius(v))) < 1e-12, `${v.id}: max steer is clipped`);
     if (!v.rww && v.minR) {
       assert.ok(Math.abs(cal.kerbDia - 2 * v.minR) < 0.02,
         `${v.id}: kerb identity drift ${cal.kerbDia.toFixed(3)} vs ${(2 * v.minR).toFixed(3)}`);
@@ -130,5 +132,5 @@ test('wsSweptMpp and wsLblF derive scale from the workspace selectors', () => {
 test('WS_LOCK_TO_LOCK_M encodes 6.0 s lock-to-lock at the 5 km/h design speed', () => {
   assert.ok(Math.abs(ws.WS_LOCK_TO_LOCK_M - (5 / 3.6) * 6) < 1e-12);
   assert.ok(Math.abs(ws.WS_LOCK_TO_LOCK_M - 8.3333) < 1e-3, `was ${ws.WS_LOCK_TO_LOCK_M}`);
-  void checkboxEl; // steer-rate limiting is exercised in refine-pos.test.js
+  void checkboxEl; // steer-rate limiting is exercised in follow-clicks.test.js
 });

@@ -581,7 +581,7 @@ labels illegible at 1:500 and cartoonish on detail plans.
 | `tests/extract.js` | Extraction harness + DOM stub (not a test file) |
 | `tests/rs-planner.test.js` | `wsRsPlan` Reeds-Shepp property test, 10,000 random poses |
 | `tests/ackermann.test.js` | Ackermann calibration against published turning circles |
-| `tests/refine-pos.test.js` | `wsRefinePos` curvature, length, gear-flag invariants |
+| `tests/follow-clicks.test.js` | `wsFollowClicks` swept-path smoothing: lock angle, steering speed, follows the clicks, gears, continuity, fallbacks |
 | `tests/layout-rooms.test.js` | Room containment tagging and schedule reconciliation |
 | `tests/room-edit.test.js` | Room vertex/drag operations, chip placement and visibility |
 | `tests/sheet-export.test.js` | Sheet scale selection, card layout, legend content |
@@ -2192,39 +2192,32 @@ after the manoeuvrability engine (`tests/collection-point.test.js`):
   not a line — new kerb entries carry `kind` so they are never forced through
   the line logic.
 
-## Swept-path refinement
+## Swept-path smoothing
 
-`wsRefinePos` polishes **hand-driven** paths only. Cursor jitter shows up as steering
-chatter *within* the vehicle limits, not as limit violations, so refinement resamples
-the rear axle, low-passes it, and re-integrates through the bicycle model.
+Generate re-drives a hand-driven path along **one smooth curve through the
+clicked points** (`wsFollowClicks`), then sweeps the result. It replaced
+`wsRefinePos` on 2026-12-28, which low-passed the driven path afterwards; that
+code is gone. Tested in `tests/follow-clicks.test.js`.
 
-Four rules hold it together — none of them are optional:
+1. **Generated paths are never smoothed.** `wsShouldRefine(path)` is `false`
+   for `label: 'AUTO'` (Reeds-Shepp) and `'CAL'` (full-lock circle). Both are
+   exact and assume *instantaneous* steering, which a real truck cannot do.
+2. **Lock angle and steering speed are hard limits**, never traded for a
+   closer fit. Lock-to-lock is 6.0 s unless the vehicle carries `lockS`
+   (`wsLockToLockM`). The wheels may be turned at standstill at the start of a
+   leg, so a leg's first steering angle is free.
+3. **The leading axle follows the curve**: the front axle forward, the rear
+   axle in reverse. `wsClickLegs` splits the clicks by gear, `wsSplineThrough`
+   draws the curve, the best of several simple attempts seeds `wsPlanSteer`,
+   which plans the whole leg's steering at once. A click the truck came
+   nowhere near is replaced by where the live preview stopped.
+4. **Legs chain.** Each leg starts from the previous leg's end pose, so a gear
+   change never moves the truck.
+5. **No click data → `null` → the raw driven path** (older saves).
 
-1. **Planner output is never refined.** `wsShouldRefine(path)` returns `false` for
-   `label: 'AUTO'` (Reeds-Shepp) and `'CAL'` (full-lock circle). Reeds-Shepp assumes
-   *instantaneous* steering; a 6.0 s lock-to-lock truck needs 8.33 m of travel to go
-   lock-to-lock, against arcs only a few metres long. Re-integrating a planner path
-   under that limit moves the truck off a path it was already drawing perfectly.
-2. **Gear segments chain.** Each segment re-integrates from the previous refined
-   segment's *end pose*, not from its own raw start point. Starting from the raw point
-   teleported the swept envelope by up to 8 m at every cusp.
-3. **Smoothing is curvature-aware.** A Laplacian pass scales a circular arc by
-   `cos²(Δθ/2)`, so low-passing a full-lock turn yields a reference tighter than the
-   truck can hold. The repair pass caps each triple's sagitta at `h²/2·rMin`.
-4. **Tracking is feedforward + bounded feedback.** The follower commands the
-   reference's own curvature, plus cross-track and heading correction that settles over
-   about one wheelbase. Pure pursuit alone has *zero* authority on a reference already
-   at the curvature limit — it under-turns on the first sample, drifts inside the arc,
-   and orbits until the iteration backstop.
-
-Do not crank the feedback gains. The steer-rate limit is a lag in the loop, so a
-tighter settle oscillates instead of converging — halving `SETTLE` takes worst-case
-endpoint error from 15 px to 214 px. The stable plateau is roughly `WB × [0.8, 2.0]`.
-
-The test corpora mirror this split: `drivenPath()` in `tests/helpers.js` generates
-hand-driven input and carries the full contract (length, endpoint, continuity);
-Reeds-Shepp paths are kept as a deliberately untrackable reference that must still
-satisfy the safety invariants (bounded curvature, preserved gears, termination).
+Steps are in metres (`WS_STEP_M`), so a drive gives the same path at any plan
+scale. `wsDeltaMax`'s 55° is a sanity guard: no built-in vehicle may reach it
+(the old 45° cap clipped the 10.2 m side loader at 46.5°).
 
 ## Status pill and on-screen wording (2026-12-28)
 
