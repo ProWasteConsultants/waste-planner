@@ -207,3 +207,11 @@ test('wiring: friendly panel, mode plumbing, export hygiene, DXF gating, library
   assert.ok(SOURCE.includes('WS_MAN.pend = null;   // an in-progress manoeuvre route dies with its mode'),
     'ending the mode clears a half-drawn route but keeps results');
 });
+
+test('the wheel-through checks are PWC staff only: panel ships hidden, every start is gated', () => {
+  assert.ok(SOURCE.includes('<div class="wsl-group" id="ws-man-group" style="display:none;">'), 'fails closed');
+  assert.ok(SOURCE.includes("function wsManAllowed() { return typeof wmpgIsStaff === 'function' && wmpgIsStaff(); }"));
+  for (const f of ['wsManTravelStart', 'wsManChangeoverStart', 'wsManAccessRun', 'wsManSpinRun'])
+    assert.ok(SOURCE.includes('function ' + f + '() {\n  if (!wsManAllowed()) return;'), f + ' asks the gate');
+  assert.ok(SOURCE.includes("if (name === 'layout') { wsManGateRender();"), 'the panel is re-checked each time the tab opens');
+});

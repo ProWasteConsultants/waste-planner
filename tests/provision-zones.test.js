@@ -339,8 +339,6 @@ test('a zone can be traced as a polygon, riding the room-draw machinery', () => 
 test('a traced zone reports the area measured from its outline everywhere', () => {
   assert.ok(SOURCE.includes('wsPolyArea(e.pts, mpp).toFixed(1)'),
     'the on-plan label and the DXF text carry the measured area');
-  assert.ok(SOURCE.includes('(e.pts && e.pts.length >= 3 && mpp) ? wsPolyArea(e.pts, mpp) : e.w * e.d'),
-    'room-usage stats claim the measured area, never the bounding box');
 });
 
 // ── surface 2: provision assignment in the room panel ───────────────────

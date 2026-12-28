@@ -970,15 +970,20 @@ test('swept panel is sectioned with a live vehicle diagram', () => {
                    'id="ws-swept-gear"', 'id="ws-swept-clr"', 'id="ws-swept-smooth"', 'id="ws-swept-lock"',
                    'wsCalibrationCircle()', 'id="ws-swept-dxf"', 'id="ws-swept-status"', 'id="ws-swept-metrics"'])
     assert.ok(tab.includes(c), c + ' survives the restructure');
+  assert.ok(/id="ws-swept-cal"[^>]*style="display:none;/.test(tab) && SOURCE.includes("function wsCalibrationCircle(){\n  if (!(typeof wmpgIsStaff === 'function' && wmpgIsStaff())) return;"),
+    'Calibrate is PWC staff only and ships hidden');
 });
 
 test('status pill is the one status home; Design uploads plans and runs AI extract', () => {
   const tab = SOURCE.slice(SOURCE.indexOf('id="ws-tab-layout"'), SOURCE.indexOf('id="ws-tab-swept"'));
   assert.ok(!tab.includes('id="ws-layout-status"'), 'no status line at the panel foot beneath Zones');
-  assert.ok(SOURCE.includes('id="ws-float-status-txt"') && SOURCE.includes('<span id="ws-layout-stats" class="wsl-stats" style="display:block;margin-left:0;"></span>'),
-    'the pill carries instructions AND the live stats line');
+  assert.ok(SOURCE.includes('id="ws-float-status-txt"') && SOURCE.includes('<span id="ws-layout-stats"'),
+    'the pill carries the message and the clash warning');
+  const st = SOURCE.slice(SOURCE.indexOf('function wsLayoutUpdateStats'), SOURCE.indexOf('// C5: advisory council warnings'));
+  assert.ok(st.includes('clashing with') && !st.includes('% used') && !st.includes('footprint'), 'only what needs fixing — no running totals');
   const fx = SOURCE.slice(SOURCE.indexOf('function wsFloatStatus'), SOURCE.indexOf('function wsLayoutAutosave'));
   assert.ok(!fx.includes('_wsPanelCollapsed'), 'the pill shows regardless of the panel state');
+  assert.ok(/WS\._mode\)/.test(fx) && fx.includes('wsFloatClear();'), 'a message hides itself, but stays while a tool is waiting on a click');
   assert.ok(SOURCE.includes('.wsl-cta-teal{background:#00A5A5;'), 'Generate layout is bright teal');
   assert.ok(SOURCE.includes('id="ws-plan-file"') && SOURCE.includes('onchange="wsLoadPdfFile(this.files[0]);'),
     'plans upload straight from Design (attaching to the project, or starting a draft)');
