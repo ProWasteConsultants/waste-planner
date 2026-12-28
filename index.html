@@ -2296,14 +2296,19 @@ body.wp-anon .ws-top-chip{display:none;}
               <div class="wsl-group-hd">Options</div>
               <div style="display:flex;flex-direction:column;gap:6px;">
                 <label class="wsl-chk"><input type="checkbox" id="ws-swept-clr" checked onchange="wsRenderSweptLayer()">300 mm clearance envelope</label>
+                <details>
+                  <summary style="cursor:pointer;font-size:11px;color:rgba(255,255,255,0.6);">Advanced</summary>
+                  <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
                 <label class="wsl-chk" title="On Generate, re-drives the truck along one smooth curve through your clicks, within its lock angle and steering speed. Click about every 2–3 m through bends. Untick and re-Generate to see the raw driven path."><input type="checkbox" id="ws-swept-smooth" checked onchange="if(wsSweptActivePath(false)?.pos?.length>2)wsSweptGenerate()">Smooth driven paths</label>
                 <label class="wsl-chk" title="On: steering winds on over 6.0s lock-to-lock per Austroads AP-G34-23 (realistic entry spirals). Off: instant full lock — vehicle can turn at its minimum radius immediately (AutoTURN 'turn as sharp as possible')."><input type="checkbox" id="ws-swept-lock" checked>6 s lock-to-lock steering</label>
+                  </div>
+                </details>
               </div>
             </div>
             <div class="wsl-group">
               <div class="wsl-group-hd">Output</div>
               <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                <button class="wsl-btn" onclick="wsCalibrationCircle()" title="Draws a programmatic full-lock 360° circle for the selected vehicle and reports kerb/wall/inner diameters vs the model — compare kerb ⌀ against the manufacturer's spec-sheet turning circle." style="color:#FFD740;">⌀ Calibrate</button>
+                <button class="wsl-btn" id="ws-swept-cal" onclick="wsCalibrationCircle()" title="Draws a programmatic full-lock 360° circle for the selected vehicle and reports kerb/wall/inner diameters vs the model — compare kerb ⌀ against the manufacturer's spec-sheet turning circle." style="display:none;color:#FFD740;">⌀ Calibrate</button>
                 <button id="ws-swept-dxf" onclick="wsSweptDXF()" disabled class="wsl-btn" style="opacity:0.45;">⬇ DXF</button>
               </div>
             </div>
@@ -4432,7 +4437,8 @@ function eqRowHtml(rr,sec,s,p){
   }
   // Council schedule provenance: what the guidelines library says this
   // stream is collected in, with the clause, and whether the row departs
-  // from it. A departure is allowed — it is just never silent.
+  // from it. A departure is allowed — it is just never silent. A row that
+  // matches the service says nothing: its size is already marked (council).
   const bs=binSizesFor(rr.id,sec,s);
   if(bs.schedule&amp;&amp;(bs.schedule.sizeL||bs.schedule.cycle)){
     const sch=bs.schedule;
@@ -4443,7 +4449,7 @@ function eqRowHtml(rr,sec,s,p){
     const off=[];
     if(sch.sizeL&amp;&amp;bs.councilSizes.indexOf(p.sz)&lt;0&amp;&amp;!p.container)off.push('size');
     if(cycleCw(sch.cycle)&amp;&amp;cycleCw(sch.cycle)!==p.cw)off.push('frequency');
-    bits.push({icon:'🏛',cls:'wsr-eq-council',txt:`&lt;span class=&quot;wsr-eq-meta&quot;&gt;Council kerbside service&lt;/span&gt; ${parts.join(' · ')}`+
+    if(off.length||sch.cycle==='OFF')bits.push({icon:'🏛',cls:'wsr-eq-council',txt:`&lt;span class=&quot;wsr-eq-meta&quot;&gt;Council kerbside service&lt;/span&gt; ${parts.join(' · ')}`+
       (sch.cycle==='OFF'?' &lt;b style=&quot;color:#EFB080&quot;&gt;· this council does not collect this stream at the kerb — bulk collection point or private shared bin collection&lt;/b&gt;':'')+
       (off.length?` &lt;b style=&quot;color:#EFB080&quot;&gt;· differs from the council service (${off.join(', ')})&lt;/b&gt;`:'')});
   }else if(bs.bulkCap&amp;&amp;(bs.bulkCap.maxL||bs.bulkCap.maxPerWeek)){
@@ -4453,13 +4459,12 @@ function eqRowHtml(rr,sec,s,p){
     bits.push({icon:'🏛',cls:'wsr-eq-council',txt:`&lt;span class=&quot;wsr-eq-meta&quot;&gt;Council bulk limit&lt;/span&gt; ${parts.join(' · ')}`+
       (b.maxPerWeek&amp;&amp;p.cw&gt;b.maxPerWeek?' &lt;b style=&quot;color:#EFB080&quot;&gt;· exceeds the council limit&lt;/b&gt;':'')});
   }
-  // The compaction control is always on screen for a stream that can be
-  // compacted, so it can't look like the feature has gone missing when the
-  // equipment library happens to have nothing selectable. Under a kerbside
+  // The compaction control shows only when there is something to choose (or a
+  // plant already applies). Under a kerbside
   // method there is no plant to show at all — bins are wheeled out, not
   // serviced in the room.
-  if(COMPACTIBLE[s]&amp;&amp;bs.M.equipment){
-    const plantOpts=plantFor(s);
+  const plantOpts=COMPACTIBLE[s]&amp;&amp;bs.M.equipment?plantFor(s):[];
+  if(COMPACTIBLE[s]&amp;&amp;bs.M.equipment&amp;&amp;(plantOpts.length||p.plant)){
     const cur=p.plant?p.plant.id:'';
     let txt='&lt;span class=&quot;wsr-eq-meta&quot;&gt;Compaction plant&lt;/span&gt; ';
     if(plantOpts.length){
@@ -4467,9 +4472,7 @@ function eqRowHtml(rr,sec,s,p){
         `&lt;option value=&quot;&quot;${cur?'':' selected'}&gt;None&lt;/option&gt;`+
         plantOpts.map(e=&gt;`&lt;option value=&quot;${e.id}&quot;${cur===e.id?' selected':''}&gt;${e.label} — ${e.ratio}:1&lt;/option&gt;`).join('')+
         '&lt;/select&gt;';
-    }else{
-      txt+='&lt;span style=&quot;opacity:.7&quot; title=&quot;No equipment library record with a compaction ratio serves this stream&quot;&gt;none available&lt;/span&gt;';
-    }
+    }else txt+=p.plant.label;
     let m2=null;
     if(p.plant){
       const q=['not collected'];
@@ -20489,6 +20492,7 @@ function wsShowTab(name, btn) {
     if (eb2) eb2.style.display = 'none';
     if (WS_VEH_DB === null) wsLoadVehiclesDB();
     wsSweptPopulateVehicles();
+    wsSweptStaffRender();
   } else if (name === 'collect') {
     if (sweptOverlay) sweptOverlay.style.display = 'none';   // native tool — draws on the plan
     const eb3 = document.getElementById('ws-export-btn');
@@ -31314,7 +31318,13 @@ function wsCalibrationNumbers(v){
     innerDia: 2*Math.max(Rr - v.tw/2, 0)
   };
 }
+// PWC staff only: it checks our own turning model, not a design.
+function wsSweptStaffRender() {
+  const b = document.getElementById('ws-swept-cal');
+  if (b) b.style.display = (typeof wmpgIsStaff === 'function' && wmpgIsStaff()) ? '' : 'none';
+}
 function wsCalibrationCircle(){
+  if (!(typeof wmpgIsStaff === 'function' && wmpgIsStaff())) return;
   if (!WS.pdfDoc) { alert('Upload a plan PDF first — the calibration circle draws on the canvas.'); return; }
   const vid = document.getElementById('ws-swept-vehicle')?.value;
   const v = wsVehById(vid);

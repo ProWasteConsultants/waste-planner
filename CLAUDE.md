@@ -2234,7 +2234,10 @@ that hides itself after a few seconds, except while a tool is armed
 warning (`wsLayoutUpdateStats`): no bin counts, footprint or "% used". Do not
 announce a selection or repeat shortcuts. Refusals, "would not fit" and
 assumption warnings are still stated. In the calculator, kerbside individual
-adds a line only when one bin does not hold a dwelling's share.
+adds a line only when one bin does not hold a dwelling's share. The council service
+line shows only when the row departs from it, and compaction plant only when
+there is one to choose. Swept path: ⌀ Calibrate is PWC staff only; smoothing and
+lock-to-lock sit under *Advanced*.
 
 ## Layout drawing conventions
 

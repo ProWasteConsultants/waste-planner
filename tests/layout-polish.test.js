@@ -970,6 +970,8 @@ test('swept panel is sectioned with a live vehicle diagram', () => {
                    'id="ws-swept-gear"', 'id="ws-swept-clr"', 'id="ws-swept-smooth"', 'id="ws-swept-lock"',
                    'wsCalibrationCircle()', 'id="ws-swept-dxf"', 'id="ws-swept-status"', 'id="ws-swept-metrics"'])
     assert.ok(tab.includes(c), c + ' survives the restructure');
+  assert.ok(/id="ws-swept-cal"[^>]*style="display:none;/.test(tab) && SOURCE.includes("function wsCalibrationCircle(){\n  if (!(typeof wmpgIsStaff === 'function' && wmpgIsStaff())) return;"),
+    'Calibrate is PWC staff only and ships hidden');
 });
 
 test('status pill is the one status home; Design uploads plans and runs AI extract', () => {

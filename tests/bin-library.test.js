@@ -198,6 +198,8 @@ test('kerbside individual is one bin per dwelling; shared kerbside and bulk size
   assert.ok(extractSrcdocBlock('calc-iframe', /^function getBinCount\(/).text.includes('perDwellingUnits(room,sec)'), 'the results builder agrees');
   const rows = extractSrcdocBlock('calc-iframe', /^function eqRowHtml\(/).text;
   assert.ok(/if\(p\.per<perUnit\)w\.push\(`\$\{p\.sz\}L is too small per /.test(rows), 'a per-dwelling bin that cannot hold its share is flagged');
+  assert.ok(rows.includes("if(off.length||sch.cycle==='OFF')bits.push("), 'the council service is stated only where the row departs from it');
+  assert.ok(!rows.includes('none available'), 'no compaction line with nothing to choose');
   assert.ok(!rows.includes('Kerbside — individual'), 'and the method is not repeated under every stream that fits');
 });
 
